@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Чайная полка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--amber:#f0a045;--copper:#b5613c;--text:#fff4e8;--muted:#b9a08e;--line:rgba(240,170,110,.35)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:var(--text);font:16px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;
+ background:radial-gradient(circle at 0 75%,rgba(200,95,30,.28),transparent 45%),
+ radial-gradient(circle at 100% 30%,rgba(200,95,30,.2),transparent 40%),#100a07;background-attachment:fixed}
+main{position:relative;max-width:480px;margin:auto;padding:20px 16px 190px}
+h1{font-size:28px;font-weight:600;text-align:center;margin:8px 0 22px}
+h2{font-size:18px;margin:0 0 12px}
+p{margin:6px 0}
+.muted{color:var(--muted)}
+.card{position:relative;margin-bottom:16px;padding:18px;border:1px solid var(--line);border-radius:20px;
+ background:linear-gradient(145deg,rgba(255,235,220,.17),rgba(255,220,195,.06));
+ box-shadow:0 12px 40px rgba(0,0,0,.4),inset 0 1px rgba(255,255,255,.12)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:rgba(255,230,210,.09);border-radius:14px;padding:11px 14px}
+button:disabled{opacity:.5}
+.main{width:100%;padding:15px;border:0;font-weight:600;color:#fff;
+ background:linear-gradient(100deg,#a9543a,#f29b40,#a9543a);background-size:220% 100%;
+ box-shadow:0 6px 28px rgba(240,140,50,.4);animation:shine 7s ease-in-out infinite}
+@keyframes shine{50%{background-position:100% 0}}
+input:not([type=range]),select{width:100%;padding:13px;margin:6px 0 12px;border-radius:14px;
+ border:1px solid var(--line);background:#2b201b;color-scheme:dark}
+input[type=range]{width:100%;accent-color:var(--amber);height:32px}
+.shelf{display:grid;grid-template-columns:repeat(3,1fr);row-gap:22px;padding:24px 8px 18px}
+.item{border:0;background:none;padding:0;border-radius:0;text-align:center;min-width:0}
+.jar{position:relative;width:78%;margin:auto;aspect-ratio:532/750;filter:drop-shadow(0 0 14px rgba(240,140,50,.35))}
+.leaf{position:absolute;left:7%;right:7%;bottom:4.5%;height:0;border-radius:0 0 14px 14px;
+ background:#7a4a22 var(--tea,none) center/220%;
+ clip-path:polygon(0 6%,12% 2%,25% 7%,38% 1%,52% 5%,66% 0,80% 6%,91% 2%,100% 5%,100% 100%,0 100%);
+ filter:brightness(1.35) saturate(1.15);transition:height 1.4s cubic-bezier(.3,.8,.3,1)}
+.glass{position:absolute;inset:0;background:var(--jar,none) center/100% 100% no-repeat}
+.raw .glass{background-size:201.5% auto;background-position:50% 54.35%;mix-blend-mode:screen}
+.board{height:14px;margin-bottom:9px;background:linear-gradient(rgba(255,225,200,.45),rgba(255,210,180,.12))}
+.name{padding:0 4px;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.grams{color:var(--amber);font-weight:600}
+.tag{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:92%;padding:4px;border-radius:8px;
+ background:linear-gradient(#ffc061,#e58d32);color:#2a1408;font-size:11px;font-weight:600;line-height:1.15}
+.cupbox{position:relative;width:180px;height:180px;margin:0 auto 18px}
+.cup{border-radius:50%;background:#9c3b12 var(--cup,none) 50% 49.5%/170%}
+.cupbox .cup{width:100%;height:100%;box-shadow:0 0 50px rgba(240,120,40,.4)}
+.steam{position:absolute;bottom:45%;width:34px;height:120px;border-radius:50%;pointer-events:none;
+ background:rgba(255,235,220,.3);filter:blur(15px);opacity:0;animation:steam 6s ease-in infinite}
+@keyframes steam{0%{opacity:0;transform:translateY(30px) scaleX(.6)}35%{opacity:.7}
+ 100%{opacity:0;transform:translate(22px,-90px) scaleX(1.8) rotate(14deg)}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rate{display:flex;justify-content:space-between;margin:14px 0 4px}
+.rate button{width:46px;height:46px;padding:0;border:0;filter:grayscale(1) brightness(.5);transition:.3s}
+.rate button.on{filter:none;box-shadow:0 0 16px rgba(240,120,40,.5)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{padding:8px 14px;border-radius:20px}
+.on-chip{border-color:var(--amber)!important;background:rgba(240,150,60,.35)!important}
+nav{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));
+ background:linear-gradient(transparent,#100a07 28%)}
+nav>div{max-width:448px;margin:auto}
+.tabs{display:flex;gap:8px;margin-top:10px}
+.tabs button{flex:1;padding:11px 4px}
+#sheet{position:fixed;inset:0;z-index:10;display:none;align-items:flex-end;background:rgba(0,0,0,.65)}
+#sheet.open{display:flex}
+#sheet>div{width:100%;max-width:480px;max-height:88vh;overflow:auto;margin:auto auto 0;
+ padding:22px 18px calc(24px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;
+ background:#211712;border-top:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#toast{position:fixed;z-index:20;top:16px;left:50%;transform:translate(-50%,-150px);width:max-content;max-width:90%;
+ padding:12px 18px;border-radius:14px;background:#f0a045;color:#241006;font-weight:600;transition:transform .3s}
+#toast.show{transform:translate(-50%,0)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+@media(prefers-reduced-motion:reduce){.steam,.main{animation:none}}
+</style>
+</head>
+<body>
+<main id="app"><p class="muted" style="text-align:center">Загружаю полку…</p></main>
+<nav id="nav"></nav>
+<div id="sheet"><div id="sheetBody"></div></div>
+<div id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+const inTg = !!tg?.initData;
+const cloud = inTg && tg.isVersionAtLeast('6.9');
+const KINDS = ['Габа', 'Да Хун Пао', 'Другой улун', 'Шу пуэр', 'Шен пуэр', 'Красный', 'Зелёный', 'Другой'];
+const FLAVORS = ['Мёд', 'Ягоды', 'Обжарка', 'Сухофрукты', 'Хлебные корки', 'Цветы', 'Карамель', 'Орехи', 'Древесина', 'Минеральность'];
+const COLORS = ['#f6b04c', '#d9574a', '#8a4b2a', '#c98a5e', '#e0c08a', '#d98fb0', '#e67e32', '#a77b52', '#6f5a48', '#8fa3a8'];
+const LOW = 20;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const fmt = n => (Math.round(n * 10) / 10).toLocaleString('ru-RU');
+const num = s => /^\d+([.,]\d+)?$/.test(s.trim()) ? parseFloat(s.trim().replace(',', '.')) : NaN;
+const iso = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const ru = s => s.split('-').reverse().join('.');
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+let teas = [], logs = [], tab = 'shelf', form = null, busy = false;
+const shown = {};
+
+// ---------- Хранилище ----------
+const call = (method, ...args) => new Promise((ok, no) =>
+  tg.CloudStorage[method](...args, (err, res) => err ? no(new Error(err)) : ok(res)));
+const db = {
+  async load() {
+    const out = {};
+    if (cloud) {
+      const keys = await call('getKeys');
+      for (let i = 0; i < keys.length; i += 100)
+        Object.assign(out, await call('getItems', keys.slice(i, i + 100)));
+    } else {
+      for (const k of Object.keys(localStorage)) out[k] = localStorage.getItem(k);
+    }
+    for (const [k, v] of Object.entries(out)) {
+      if (!v) continue;
+      if (k.startsWith('tea_')) teas.push(JSON.parse(v));
+      if (k.startsWith('log_')) logs.push(JSON.parse(v));
+    }
+    sortLogs();
+  },
+  async set(key, value) {
+    const text = JSON.stringify(value);
+    if (cloud) await call('setItem', key, text); else localStorage.setItem(key, text);
+  },
+  async del(key) {
+    if (cloud) await call('removeItem', key); else localStorage.removeItem(key);
+  }
+};
+const sortLogs = () => logs.sort((a, b) => (b.day + b.id).localeCompare(a.day + a.id));
+
+// ---------- Расчёты ----------
+const logsOf = id => logs.filter(l => l.tea === id);
+const drunk = id => logsOf(id).reduce((s, l) => s + l.grams, 0);
+const left = t => Math.max(0, Math.round((t.stock - drunk(t.id)) * 100) / 100);
+const part = t => t.cap ? Math.min(1, left(t) / t.cap) : 0;
+const teaOf = id => teas.find(t => t.id === id);
+
+function forecast(t) {
+  if (!left(t)) return 'Чай закончился.';
+  const since = iso(new Date(Date.now() - 30 * 864e5));
+  const list = logsOf(t.id).filter(l => l.day >= since);
+  if (!list.length) return 'Прогноз появится после первых записей.';
+  const total = list.reduce((s, l) => s + l.grams, 0);
+  let text = `Хватит примерно на ${Math.floor(left(t) / (total / list.length))} чаепитий.`;
+  const first = list.map(l => l.day).sort()[0];
+  const days = Math.round((new Date(iso()) - new Date(first)) / 864e5) + 1;
+  if (list.length >= 3 && days >= 7)
+    text += ` Закончится около ${ru(iso(new Date(Date.now() + left(t) / (total / days) * 864e5)))}.`;
+  return text;
+}
+
+// ---------- Экраны ----------
+const steam = '<i class="steam" style="left:25%"></i><i class="steam" style="left:48%;animation-delay:2s"></i><i class="steam" style="left:36%;animation-delay:4s"></i>';
+
+function shelfView() {
+  const list = teas.filter(t => !t.hidden).sort((a, b) => !left(a) - !left(b) || a.name.localeCompare(b.name));
+  if (!list.length) return `<h1>Моя полка</h1><div class="card" style="text-align:center">
+    <h2>Полка пока пустая</h2><p class="muted">Добавьте первый чай, и здесь появится банка.</p></div>
+    <button class="main" data-act="add">Добавить чай</button>`;
+  return `<h1>Моя полка</h1><div class="card shelf">${list.map(t => `
+    <button class="item" data-act="tea" data-id="${t.id}">
+      <div class="jar"><div class="leaf" data-leaf="${t.id}" style="height:${(shown[t.id] || 0) * 70}%"></div>
+      <div class="glass"></div>${left(t) < LOW ? `<span class="tag">${left(t) ? 'Пора докупить' : 'Закончился'}</span>` : ''}</div>
+      <div class="board"></div><div class="name">${esc(t.name)}</div><div class="grams">${fmt(left(t))} г</div>
+    </button>`).join('')}</div>
+    <div class="row"><span class="muted">Всего: ${fmt(list.reduce((s, t) => s + left(t), 0))} г</span>
+    <button data-act="add">+ Добавить чай</button></div>`;
+}
+
+function drinkView() {
+  const list = teas.filter(t => !t.hidden && left(t) > 0);
+  const t = teaOf(form.tea), max = Math.max(1, Math.min(30, Math.ceil(left(t))));
+  form.grams = Math.min(form.grams, max);
+  return `<h1>Чаепитие</h1><div class="cupbox"><div class="cup"></div>${steam}</div>
+    <div class="card"><select data-field="tea">${list.map(x =>
+      `<option value="${x.id}" ${x.id === form.tea ? 'selected' : ''}>${esc(x.name)} (${fmt(left(x))} г)</option>`).join('')}</select>
+    <div class="row"><span>Заварил</span><b class="grams" id="grams">${fmt(Math.min(form.grams, left(t)))} г</b></div>
+    <input type="range" data-field="grams" min="1" max="${max}" step="0.5" value="${form.grams}">
+    <div class="row"><button data-act="pour" data-n="-1">−</button><span>Проливов: <b id="pours">${form.pours}</b></span>
+    <button data-act="pour" data-n="1">+</button></div>
+    <div class="rate">${[1, 2, 3, 4, 5].map(n =>
+      `<button class="cup ${n <= form.rating ? 'on' : ''}" data-act="rate" data-n="${n}" aria-label="Оценка ${n}"></button>`).join('')}</div></div>
+    <div class="chips">${FLAVORS.map((f, i) =>
+      `<button class="${form.flavors.includes(i) ? 'on-chip' : ''}" data-act="flavor" data-n="${i}">${f}</button>`).join('')}</div>
+    <input data-field="film" maxlength="100" placeholder="Что смотрели" value="${esc(form.film)}">
+    <input type="date" data-field="day" max="${iso()}" value="${form.day}">`;
+}
+
+function diaryView() {
+  return `<h1>Дневник</h1>${logs.slice(0, 100).map(l => `<div class="card">
+    <div class="row"><b>${esc(teaOf(l.tea)?.name || 'Чай')}</b><button data-act="dellog" data-id="${l.id}" aria-label="Удалить">×</button></div>
+    <p class="muted">${ru(l.day)} · ${fmt(l.grams)} г · проливов: ${l.pours}</p>
+    <p class="grams">Оценка ${l.rating} из 5</p>
+    ${l.flavors.length ? `<p>${l.flavors.map(i => FLAVORS[i]).join(', ')}</p>` : ''}
+    ${l.film ? `<p>Смотрел: ${esc(l.film)}</p>` : ''}</div>`).join('')
+    || '<div class="card">Записей пока нет. Нажмите «Выпил» на полке.</div>'}`;
+}
+
+function tasteView() {
+  if (!logs.length) return '<h1>Мой вкус</h1><div class="card">Профиль появится после первого чаепития.</div>';
+  const counts = FLAVORS.map((_, i) => logs.filter(l => l.rating >= 4 && l.flavors.includes(i)).length);
+  const total = counts.reduce((a, b) => a + b, 0), C = 2 * Math.PI * 70;
+  let pos = 0;
+  const arcs = counts.map((n, i) => {
+    if (!n) return '';
+    const len = n / total * C, gap = len < C - 1 ? 3 : 0;
+    const arc = `<circle cx="100" cy="100" r="70" fill="none" stroke="${COLORS[i]}" stroke-width="32"
+      stroke-dasharray="${Math.max(1, len - gap)} ${C}" stroke-dashoffset="${-pos}"/>`;
+    pos += len;
+    return arc;
+  }).join('');
+  const legend = counts.map((n, i) => ({ n, i })).filter(x => x.n).sort((a, b) => b.n - a.n)
+    .map(x => `<div class="row"><span><i class="dot" style="background:${COLORS[x.i]}"></i>${FLAVORS[x.i]}</span><b>${Math.round(x.n / total * 100)} %</b></div>`).join('');
+  const best = teas.filter(t => logsOf(t.id).length)
+    .map(t => ({ t, r: avg(logsOf(t.id).map(l => l.rating)), n: logsOf(t.id).length }))
+    .sort((a, b) => b.r - a.r || b.n - a.n)[0];
+  const year = iso().slice(0, 4), mine = logs.filter(l => l.day.startsWith(year));
+  const again = v => teas.filter(t => t.again === v).map(t => esc(t.name)).join(', ') || 'пока нет';
+  return `<h1>Мой вкус</h1><div class="card"><h2>Вкусы в чаях с оценкой 4-5</h2>
+    ${total ? `<svg viewBox="0 0 200 200" style="display:block;width:75%;margin:auto;transform:rotate(-90deg);filter:drop-shadow(0 0 12px rgba(240,140,50,.4))">${arcs}</svg>${legend}`
+      : '<p class="muted">Пока нет отмеченных вкусов.</p>'}</div>
+    <div class="card"><p><span class="muted">Любимый чай:</span> ${best ? esc(best.t.name) : 'пока нет'}</p>
+    <p><span class="muted">Брать снова:</span> ${again(1)}</p><p><span class="muted">Не брать:</span> ${again(0)}</p></div>
+    <div class="card"><h2>Итоги ${year} года</h2><p>Выпито: <b class="grams">${fmt(mine.reduce((s, l) => s + l.grams, 0))} г</b></p>
+    <p>Чаепитий: ${mine.length}</p><p>С фильмом или сериалом: ${mine.filter(l => l.film).length}</p></div>`;
+}
+
+function render() {
+  $('#app').innerHTML = { shelf: shelfView, drink: drinkView, diary: diaryView, taste: tasteView }[tab]();
+  const canDrink = teas.some(t => !t.hidden && left(t) > 0);
+  const top = tab === 'drink' ? '<button class="main" data-act="save">Сохранить</button>'
+    : tab === 'shelf' && canDrink ? '<button class="main" data-act="drink">Выпил</button>' : '';
+  $('#nav').innerHTML = `<div>${top}<div class="tabs">${[['shelf', 'Полка'], ['diary', 'Дневник'], ['taste', 'Вкус']]
+    .map(([k, n]) => `<button class="${k === tab ? 'on-chip' : ''}" data-act="tab" data-id="${k}">${n}</button>`).join('')}</div></div>`;
+  if (tab === 'shelf') setTimeout(() => document.querySelectorAll('[data-leaf]').forEach(el => {
+    const p = part(teaOf(el.dataset.leaf));
+    shown[el.dataset.leaf] = p;
+    el.style.height = p * 70 + '%';
+  }), 60);
+}
+
+// ---------- Всплывающие окна ----------
+const openSheet = html => { $('#sheetBody').innerHTML = html; $('#sheet').classList.add('open'); };
+const closeSheet = () => $('#sheet').classList.remove('open');
+let toastTimer;
+function toast(text) {
+  $('#toast').textContent = text;
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 3500);
+}
+const ask = text => inTg ? new Promise(ok => tg.showConfirm(text, ok)) : Promise.resolve(confirm(text));
+
+function addSheet() {
+  openSheet(`<h2>Новый чай</h2><input id="fName" maxlength="60" placeholder="Название, например Габа Алишань">
+    <select id="fKind">${KINDS.map(k => `<option>${k}</option>`).join('')}</select>
+    <input id="fSeller" maxlength="60" placeholder="Где купили (необязательно)">
+    <input id="fGrams" inputmode="decimal" placeholder="Сколько граммов есть">
+    <button class="main" data-act="create">Поставить на полку</button>`);
+}
+
+function teaSheet(t) {
+  const list = logsOf(t.id);
+  openSheet(`<h2>${esc(t.name)}</h2><p class="muted">${esc(t.kind)}${t.seller ? ' · ' + esc(t.seller) : ''}</p>
+    <p>Осталось <b class="grams">${fmt(left(t))} г</b> из ${fmt(t.cap)} г</p><p>${forecast(t)}</p>
+    ${list.length ? `<p>Проливов: в среднем ${fmt(avg(list.map(l => l.pours)))}, максимум ${Math.max(...list.map(l => l.pours))}</p>
+    <p>Оценки: ${list.slice(0, 10).reverse().map(l => l.rating).join(' → ')}</p>` : ''}
+    ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
+    <div class="grid2"><button class="${t.again === 1 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="1">Брать снова</button>
+    <button class="${t.again === 0 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="0">Не брать</button></div>
+    <input id="fAmount" inputmode="decimal" placeholder="Граммы">
+    <div class="grid2" style="margin-top:0"><button data-act="buy" data-id="${t.id}">Докупил</button>
+    <button data-act="fix" data-id="${t.id}">Столько осталось</button></div>
+    <button style="width:100%" data-act="hide" data-id="${t.id}">Убрать с полки</button>`);
+}
+
+// ---------- Действия ----------
+async function saveTea(t, changes) {
+  const next = { ...t, ...changes };
+  await db.set('tea_' + t.id, next);
+  Object.assign(t, next);
+}
+
+const actions = {
+  tab(d) { tab = d.id; render(); scrollTo(0, 0); },
+  add: addSheet,
+  tea(d) { teaSheet(teaOf(d.id)); },
+  drink(d) {
+    const t = d.id ? teaOf(d.id) : teas.find(x => x.id === logs[0]?.tea && !x.hidden && left(x) > 0)
+      || teas.find(x => !x.hidden && left(x) > 0);
+    form = { tea: t.id, grams: logsOf(t.id)[0]?.grams || 10, pours: 7, rating: 0, flavors: [], film: '', day: iso() };
+    closeSheet(); tab = 'drink'; render(); scrollTo(0, 0);
+  },
+  pour(d) { form.pours = Math.min(30, Math.max(1, form.pours + +d.n)); $('#pours').textContent = form.pours; },
+  rate(d) {
+    form.rating = +d.n;
+    document.querySelectorAll('.rate button').forEach((b, i) => b.classList.toggle('on', i < form.rating));
+  },
+  flavor(d, el) {
+    const n = +d.n;
+    form.flavors = form.flavors.includes(n) ? form.flavors.filter(x => x !== n) : [...form.flavors, n];
+    el.classList.toggle('on-chip');
+  },
+  async create() {
+    const name = $('#fName').value.trim(), grams = num($('#fGrams').value);
+    if (!name) return toast('Напишите название чая');
+    if (!(grams > 0)) return toast('Укажите граммы числом, например 150');
+    const t = { id: newId(), name, kind: $('#fKind').value, seller: $('#fSeller').value.trim(), stock: grams, cap: grams };
+    await db.set('tea_' + t.id, t);
+    teas.push(t); closeSheet(); tab = 'shelf'; render();
+  },
+  async save() {
+    if (!form.rating) return toast('Поставьте оценку: нажмите на пиалу');
+    if (!form.day || form.day > iso()) return toast('Проверьте дату');
+    const log = { ...form, id: newId(), grams: Math.min(form.grams, left(teaOf(form.tea))), film: form.film.trim() };
+    await db.set('log_' + log.id, log);
+    logs.push(log); sortLogs();
+    if (inTg) try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
+    tab = 'shelf'; render(); scrollTo(0, 0); toast('Записал. Приятного вечера!');
+  },
+  async again(d) { const t = teaOf(d.id); await saveTea(t, { again: +d.n }); teaSheet(t); },
+  async buy(d) {
+    const t = teaOf(d.id), n = num($('#fAmount').value);
+    if (!(n > 0)) return toast('Укажите, сколько граммов докупили');
+    const total = left(t) + n;
+    await saveTea(t, { stock: total + drunk(t.id), cap: total });
+    render(); teaSheet(t);
+  },
+  async fix(d) {
+    const t = teaOf(d.id), n = num($('#fAmount').value);
+    if (!(n >= 0)) return toast('Укажите, сколько граммов осталось');
+    await saveTea(t, { stock: n + drunk(t.id), cap: Math.max(t.cap, n) });
+    render(); teaSheet(t);
+  },
+  async hide(d) {
+    if (!await ask('Убрать чай с полки? Записи в дневнике сохранятся.')) return;
+    await saveTea(teaOf(d.id), { hidden: true });
+    closeSheet(); render();
+  },
+  async dellog(d) {
+    if (!await ask('Удалить запись? Граммы вернутся в банку.')) return;
+    await db.del('log_' + d.id);
+    logs = logs.filter(l => l.id !== d.id); render();
+  }
+};
+
+document.addEventListener('click', async e => {
+  if (e.target.id === 'sheet') return closeSheet();
+  const el = e.target.closest('[data-act]');
+  if (!el || busy) return;
+  busy = true;
+  try { await actions[el.dataset.act](el.dataset, el); }
+  catch (err) { console.error(err); toast('Не получилось сохранить. Проверьте интернет и повторите.'); }
+  finally { busy = false; }
+});
+document.addEventListener('input', e => {
+  const field = e.target.dataset.field;
+  if (!field || !form) return;
+  form[field] = field === 'grams' ? +e.target.value : e.target.value;
+  if (field === 'grams') $('#grams').textContent = fmt(Math.min(form.grams, left(teaOf(form.tea)))) + ' г';
+  if (field === 'tea') render();
+});
+
+// ---------- Картинки ----------
+const loadImage = src => new Promise((ok, no) => {
+  const img = new Image();
+  img.onload = () => ok(img);
+  img.onerror = no;
+  img.src = src;
+});
+async function findImage(name) {
+  for (const ext of ['png', 'jpg', 'jpeg', 'webp'])
+    try { return await loadImage(`${name}.${ext}`); } catch {}
+  toast(`Не найдена картинка ${name}`);
+  return null;
+}
+const setVar = (name, url) => document.documentElement.style.setProperty(name, `url("${url}")`);
+
+function cutJar(img) {
+  // Чёрный фон становится прозрачным, блики на стекле ослабляются
+  const W = img.naturalWidth / 1072, H = img.naturalHeight / 1072;
+  const c = document.createElement('canvas');
+  c.width = 399; c.height = 563;
+  const x = c.getContext('2d');
+  x.drawImage(img, 270 * W, 175 * H, 532 * W, 750 * H, 0, 0, c.width, c.height);
+  const data = x.getImageData(0, 0, c.width, c.height), p = data.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const max = Math.max(p[i], p[i + 1], p[i + 2]), min = Math.min(p[i], p[i + 1], p[i + 2]);
+    if (max < 15) { p[i + 3] = 0; continue; }
+    const color = Math.min(1, (max - min) / max * 3);
+    for (let j = 0; j < 3; j++) p[i + j] = p[i + j] * 255 / max;
+    p[i + 3] = (max - 14) * 255 / 241 * (.4 + .6 * color);
+  }
+  x.putImageData(data, 0, 0);
+  return c.toDataURL();
+}
+
+async function loadPictures() {
+  const [jar, tea, cup] = await Promise.all(['jar', 'tea', 'cup'].map(findImage));
+  if (tea) setVar('--tea', tea.src);
+  if (cup) setVar('--cup', cup.src);
+  if (jar) try { setVar('--jar', cutJar(jar)); }
+  catch { document.body.classList.add('raw'); setVar('--jar', jar.src); }
+}
+
+// ---------- Запуск ----------
+(async () => {
+  if (inTg) try {
+    tg.ready(); tg.expand();
+    tg.setHeaderColor('#100a07'); tg.setBackgroundColor('#100a07');
+    if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
+  } catch {}
+  loadPictures();
+  try {
+    if (!tg && location.hash.includes('tgWebApp')) throw new Error('Нет модуля Telegram');
+    await db.load();
+    render();
+    if (inTg && !cloud) toast('Обновите Telegram, чтобы записи хранились в облаке');
+  } catch (err) {
+    console.error(err);
+    $('#app').innerHTML = '<div class="card">Не удалось загрузить записи. Проверьте интернет и откройте приложение заново.</div>';
+  }
+})();
+</script>
+</body>
+</html>
