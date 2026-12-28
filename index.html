@@ -129,6 +129,11 @@ nav>div{max-width:448px;margin:auto}
 #gift .btns{display:grid;gap:10px;margin-top:18px}
 .wish{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .wish .row{justify-content:flex-start;margin-top:8px}
+.teahead{align-items:flex-start;margin-bottom:6px}
+.teahead h2{margin:0;padding-top:9px;min-width:0;overflow-wrap:anywhere}
+.giftbtn{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
+ color:var(--amber);border-color:var(--amber);background:rgba(240,150,60,.14);box-shadow:0 0 14px rgba(240,140,50,.25)}
+.giftbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -173,7 +178,7 @@ const db = {
     for (const [k, v] of Object.entries(out)) {
       if (!v) continue;
       if (k.startsWith('tea_')) teas.push(JSON.parse(v));
-      if (k.startsWith('log_')) logs.push(JSON.parse(v)); if (k.startsWith('wish_')) wishes.push(JSON.parse(v)); if (k === 'my_settings') Object.assign(me, JSON.parse(v));
+      if (k.startsWith('log_')) logs.push(JSON.parse(v)); if (k.startsWith('wish_')) wishes.push(JSON.parse(v)); if (k === 'my_settings') { const s = JSON.parse(v); if (s.v !== 2) { s.gifts = []; s.v = 2; } Object.assign(me, s); }
     }
     sortLogs();
   },
@@ -321,11 +326,11 @@ function addSheet() {
 
 function teaSheet(t) {
   const list = logsOf(t.id);
-  openSheet(`<h2>${esc(t.name)}</h2><p class="muted">${esc(t.kind)}${t.seller ? ' · ' + esc(t.seller) : ''}</p>
+  openSheet(`<div class="row teahead"><h2>${esc(t.name)}</h2>${left(t) ? `<button class="giftbtn" data-act="gift" data-id="${t.id}" aria-label="Угостить друга"><svg viewBox="0 0 24 24"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></button>` : ''}</div><p class="muted">${esc(t.kind)}${t.seller ? ' · ' + esc(t.seller) : ''}</p>
     <p>Осталось <b class="grams">${fmt(left(t))} г</b> из ${fmt(t.cap)} г</p><p>${forecast(t)}</p>
     ${list.length ? `<p>Проливов: в среднем ${fmt(avg(list.map(l => l.pours)))}, максимум ${Math.max(...list.map(l => l.pours))}</p>
     <p>Оценки: ${list.slice(0, 10).reverse().map(l => l.rating).join(' → ')}</p>` : ''}
-   <button style="width:100%;margin:8px 0" data-act="profile" data-id="${t.id}">Вкусовой профиль</button><button style="width:100%;margin:0 0 8px" data-act="gift" data-id="${t.id}">Угостить друга</button> ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
+   <button style="width:100%;margin:8px 0" data-act="profile" data-id="${t.id}">Вкусовой профиль</button> ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
     <div class="grid2"><button class="${t.again === 1 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="1">Брать снова</button>
     <button class="${t.again === 0 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="0">Не брать</button></div>
     <input id="fAmount" inputmode="decimal" placeholder="Граммы">
@@ -705,7 +710,7 @@ const AWARDS = [
   { id: 'kilo', icon: '\u{1F3C6}', name: 'Первый килограмм', text: 'Выпить 1000 г чая', goal: 1000, unit: ' г',
     value: l => Math.round(l.reduce((s, x) => s + x.grams, 0) * 10) / 10 },
   { id: 'critic', icon: '\u{1F9D0}', name: 'Честный критик', text: 'Поставить чаю 1 или 2', goal: 1, value: l => l.filter(x => x.rating <= 2).length },
-  { id: 'again', icon: '\u{1F331}', name: 'Второе дыхание', text: 'Докупить чай из музея', goal: 1, days: revivedDays }, { id: 'generous', icon: '\u{1F381}', name: 'Щедрая душа', text: 'Угостить друзей 3 раза', goal: 3, days: () => me.gifts }
+  { id: 'again', icon: '\u{1F331}', name: 'Второе дыхание', text: 'Докупить чай из музея', goal: 1, days: revivedDays }, { id: 'generous', icon: '\u{1F381}', name: 'Щедрая душа', text: 'Угостить друзей 5 раз', goal: 5, days: () => me.gifts }
 ];
 
 // Считает прогресс и находит день, когда медаль открылась
@@ -779,7 +784,7 @@ for (const name of ['save', 'buy', 'fix']) {
 
 // ---------- Угостить друга ----------
 const BOT = 'teaevening_bot';
-const me = { name: '', gifts: [] };
+const me = { name: '', gifts: [], v: 2 };
 let wishes = [], gift = null, pendingWish = null;
 
 const pack = data => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))))
@@ -858,7 +863,7 @@ async function sendGift(t) {
   closeSheet();
   const url = `https://t.me/share/url?url=${encodeURIComponent(text)}&text=${encodeURIComponent(link)}`;
   if (inTg) tg.openTelegramLink(url); else window.open(url, '_blank');
-  if (me.gifts.length === 3) {
+  if (me.gifts.length === 5) {
     awardQueue.push(awardState().find(a => a.id === 'generous'));
     nextAward();
   }
