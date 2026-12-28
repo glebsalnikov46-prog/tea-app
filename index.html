@@ -144,6 +144,25 @@ nav>div{max-width:448px;margin:auto}
 #zoom .info{font-size:20px;overflow-wrap:anywhere;animation:appear .4s .2s backwards;transition:opacity .2s}
 #zoom.closing{background:rgba(10,5,3,0)}
 #zoom.closing .info{opacity:0}
+.tray{padding:18px 16px 22px;border-color:#8a5433;
+ background:repeating-linear-gradient(91deg,rgba(0,0,0,.13) 0 2px,transparent 2px 9px),linear-gradient(#51301d,#2c190f);
+ box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 0 0 5px rgba(20,9,4,.35),inset 0 6px 26px rgba(0,0,0,.55)}
+.tray .row b{font-size:18px}
+.tray .row button{width:44px;height:44px;padding:0;font-size:22px;line-height:1}
+.week,.bowls{display:grid;grid-template-columns:repeat(7,1fr);column-gap:9px}
+.week{margin:14px 0 10px;text-align:center;font-size:12px;color:var(--muted)}
+.bowls{row-gap:17px}
+.bowl{position:relative;aspect-ratio:1;min-width:0;padding:0;border:0;border-radius:50%;background:none}
+.bowl:disabled{opacity:.3}
+.bowl i{position:absolute;inset:0;border-radius:50%}
+.bowl .dry{border:2px solid #6b4029;background:radial-gradient(circle at 50% 58%,#2b1a12,#120a06 72%);
+ box-shadow:0 3px 7px rgba(0,0,0,.5),inset 0 3px 6px rgba(0,0,0,.7)}
+.bowl .r5{filter:brightness(1.25) saturate(1.15);box-shadow:0 0 18px 5px rgba(255,155,55,.8)}
+.bowl .r4{filter:brightness(1.1);box-shadow:0 0 10px 1px rgba(255,150,55,.5)}
+.bowl .r3{filter:brightness(.88)}
+.bowl .low{filter:brightness(.5) saturate(.7)}
+.bowl.today::after{content:"";position:absolute;inset:-5px;border:2px solid var(--amber);border-radius:50%}
+.bowl .more{position:absolute;left:50%;bottom:-11px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#ffd9a5}
 </style>
 </head>
 <body>
@@ -1048,6 +1067,88 @@ document.addEventListener('click', e => {
 document.addEventListener('contextmenu', e => {
   if (zoomBox || e.target.closest('.item')) e.preventDefault();
 });
+
+// ---------- Дневник: поднос с пиалами ----------
+let trayMonth = iso().slice(0, 7);
+const dayLogs = day => logs.filter(l => l.day === day);
+const noon = day => new Date(day + 'T12:00:00');
+const upFirst = s => s[0].toUpperCase() + s.slice(1);
+
+function teaTimes(n) {
+  const a = n % 10, b = n % 100;
+  const word = a === 1 && b !== 11 ? 'чаепитие' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'чаепития' : 'чаепитий';
+  return `${n} ${word}`;
+}
+
+function bowlView(day) {
+  const list = dayLogs(day), best = most(list.map(l => l.rating));
+  const look = !list.length ? 'dry' : 'cup ' + (best >= 3 ? 'r' + best : 'low');
+  const date = noon(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  return `<button class="bowl ${day === iso() ? 'today' : ''}" data-act="day" data-day="${day}" ${day > iso() ? 'disabled' : ''}
+    aria-label="${date}: ${list.length ? teaTimes(list.length) : 'без чая'}"><i class="${look}"></i>${list.length > 1 ? '<span class="more"></span>' : ''}</button>`;
+}
+
+function monthSummary(name) {
+  const list = logs.filter(l => l.day.startsWith(trayMonth));
+  if (!list.length) return 'В этом месяце записей нет. Нажмите на пиалу, чтобы добавить чаепитие.';
+  const count = {};
+  list.forEach(l => { count[l.tea] = (count[l.tea] || 0) + 1; });
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0][0];
+  return `${name}: ${teaTimes(list.length)}, ${fmt(list.reduce((s, l) => s + l.grams, 0))} г. Чаще всего: ${esc(teaOf(top)?.name || 'Чай')}.`;
+}
+
+diaryView = () => {
+  const [y, m] = trayMonth.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), skip = (first.getDay() + 6) % 7, days = new Date(y, m, 0).getDate();
+  const name = upFirst(first.toLocaleDateString('ru-RU', { month: 'long' }));
+  const bowls = Array.from({ length: days }, (_, i) => bowlView(`${trayMonth}-${String(i + 1).padStart(2, '0')}`)).join('');
+  return `<h1>Дневник</h1>${awardsCard()}<div class="card tray">
+    <div class="row"><button data-act="month" data-n="-1" aria-label="Предыдущий месяц">‹</button><b>${name} ${y}</b>
+    <button data-act="month" data-n="1" aria-label="Следующий месяц" ${trayMonth >= iso().slice(0, 7) ? 'disabled' : ''}>›</button></div>
+    <div class="week">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(d => `<span>${d}</span>`).join('')}</div>
+    <div class="bowls">${'<span></span>'.repeat(skip)}${bowls}</div></div>
+    <div class="card">${monthSummary(name)}</div>`;
+};
+
+function daySheet(day) {
+  const list = dayLogs(day), d = noon(day);
+  const title = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ', ' +
+    d.toLocaleDateString('ru-RU', { weekday: 'long' });
+  openSheet(`<h2>${title}</h2>${list.map(l => `<div class="card">
+    <div class="row"><b>${esc(teaOf(l.tea)?.name || 'Чай')}</b><button data-act="dellog" data-id="${l.id}" aria-label="Удалить запись">×</button></div>
+    <p class="muted">${fmt(l.grams)} г · проливов: ${l.pours}</p><p class="grams">Оценка ${l.rating} из 5</p>
+    ${l.flavors.length ? `<p>${l.flavors.map(i => FLAVORS[i]).join(', ')}</p>` : ''}
+    ${l.film ? `<p>Смотрел: ${esc(l.film)}</p>` : ''}</div>`).join('') || '<p class="muted">В этот день пиала осталась пустой.</p>'}
+    <button class="main" style="margin-top:8px" data-act="drinkday" data-day="${day}">${list.length ? 'Добавить ещё чаепитие' : 'Записать чаепитие'}</button>`);
+  $('#sheetBody').scrollTop = 0;
+}
+
+actions.day = d => { buzz('light'); daySheet(d.day); };
+actions.month = d => {
+  const [y, m] = trayMonth.split('-').map(Number);
+  trayMonth = iso(new Date(y, m - 1 + +d.n, 1)).slice(0, 7);
+  render();
+};
+actions.drinkday = d => {
+  if (!teas.some(t => !t.hidden && left(t) > 0)) return toast('Сначала добавьте чай на полку');
+  actions.drink({});
+  form.day = d.day;
+  render();
+};
+
+const tabBase = actions.tab;
+actions.tab = d => {
+  if (d.id === 'diary') trayMonth = iso().slice(0, 7);
+  tabBase(d);
+};
+
+const dellogBase = actions.dellog;
+actions.dellog = async d => {
+  const day = logs.find(l => l.id === d.id)?.day;
+  await dellogBase(d);
+  if (logs.some(l => l.id === d.id)) return;
+  if (dayLogs(day).length) daySheet(day); else closeSheet();
+};
 
 // ---------- Запуск ----------
 (async () => {
