@@ -276,6 +276,22 @@ nav>div{max-width:448px;margin:auto}
 @keyframes flutter{0%{transform:rotate(-22deg)}18%{transform:translateX(12px) rotate(24deg)}36%{transform:translateX(-10px) rotate(-24deg)}
  54%{transform:translateX(8px) rotate(18deg)}70%,100%{transform:rotate(var(--a))}}
 @keyframes nod{0%,100%{transform:rotate(-5deg)}25%{transform:translateY(2px) rotate(4deg)}50%{transform:rotate(-3deg)}75%{transform:translateY(2px) rotate(6deg)}}
+.podium,.podnames{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:8px}
+.podium{align-items:end;margin-top:26px}
+.podium button{position:relative;min-width:0;padding:0;border:0;border-radius:0;background:none}
+.podium .jar{width:74%}
+.podium .first .jar{width:88%;filter:drop-shadow(0 0 24px rgba(255,160,70,.75))}
+.podium .step{display:grid;place-items:center;height:44px;border-top:3px solid #e0a060;border-radius:6px 6px 0 0;
+ font-size:20px;font-weight:700;color:#ffd9a5;background:linear-gradient(#7a4527,#351c10)}
+.podium .first .step{height:78px;font-size:28px}
+.podium .third .step{height:28px;font-size:16px}
+.podnames{margin:10px 0 16px;text-align:center;font-size:14px;line-height:1.25}
+.podnames>div{min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.podnames .muted,.rankrow .muted{font-size:12px}
+.rankrow{display:block;width:100%;padding:12px 0;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.rankrow .row>span{min-width:0;overflow-wrap:anywhere}
+.rankbar{height:6px;margin-top:8px;border-radius:6px;background:rgba(255,255,255,.08)}
+.rankbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#a9543a,#f29b40)}
 </style>
 </head>
 <body>
@@ -426,8 +442,7 @@ function tasteView() {
   return `<h1>Мой вкус</h1><div class="card"><h2>Вкусы в чаях с оценкой 4-5</h2>
     ${total ? `<svg viewBox="0 0 200 200" style="display:block;width:75%;margin:auto;transform:rotate(-90deg);filter:drop-shadow(0 0 12px rgba(240,140,50,.4))">${arcs}</svg>${legend}`
       : '<p class="muted">Пока нет отмеченных вкусов.</p>'}</div>
-    <div class="card"><p><span class="muted">Любимый чай:</span> ${best ? esc(best.t.name) : 'пока нет'}</p>
-    <p><span class="muted">Брать снова:</span> ${again(1)}</p><p><span class="muted">Не брать:</span> ${again(0)}</p></div>
+    ${ratingCard()}
     <div class="card"><h2>Итоги ${year} года</h2><p>Выпито: <b class="grams">${fmt(mine.reduce((s, l) => s + l.grams, 0))} г</b></p>
     <p>Чаепитий: ${mine.length}</p><p>С фильмом или сериалом: ${mine.filter(l => l.film).length}</p></div>`;
 }
@@ -1846,6 +1861,72 @@ actions.nextaward = () => {
   nextAwardBase();
   if (!$('#award')) showGrow();
 };
+
+// ---------- Рейтинг чая ----------
+const ratingCard = (() => {
+  let period = 'all';
+  const point = n => n.toFixed(1).replace('.', ',');
+  const cups = n => {
+    const a = n % 10, b = n % 100;
+    return n + (a === 1 && b !== 11 ? ' чаепитие' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? ' чаепития' : ' чаепитий');
+  };
+  const mark = t => t.again === 1 ? ' <b class="grams">\u2713</b>' : t.again === 0 ? ' <b class="muted">\u2715</b>' : '';
+  const ended = t => left(t) ? '' : '<div class="muted">закончился</div>';
+
+  // Оценка даёт до 8 баллов, частота до 2. При малом числе чаепитий оценка ближе к средней
+  function ranking() {
+    const since = period === 'all' ? '' : iso(new Date(Date.now() - 29 * 864e5));
+    const list = teas.filter(t => !t.hidden)
+      .map(t => ({ t, own: logsOf(t.id).filter(l => l.day >= since) })).filter(x => x.own.length);
+    if (!list.length) return [];
+    const mean = avg(list.flatMap(x => x.own.map(l => l.rating)));
+    const top = Math.max(...list.map(x => x.own.length));
+    return list.map(({ t, own }) => {
+      const n = own.length, sum = own.reduce((s, l) => s + l.rating, 0);
+      const taste = (sum + 2 * mean) / (n + 2) / 5 * 8, often = n / top * 2;
+      return { t, n, rating: sum / n, taste, often, score: taste + often };
+    }).sort((a, b) => b.score - a.score || b.rating - a.rating || b.n - a.n);
+  }
+
+  function card() {
+    const list = ranking();
+    const places = [[1, 1, 'second'], [0, 2, 'first'], [2, 3, 'third']].filter(p => list[p[0]]);
+    const podium = places.map(([i, col, cls]) => `<button class="${cls}" style="grid-column:${col}" data-act="rank" data-id="${list[i].t.id}" aria-label="Место ${i + 1}">
+      <div class="jar"><div class="leaf" data-leaf="${list[i].t.id}" style="height:66%"></div><div class="glass"></div></div>
+      ${i ? '' : steam}<div class="step">${i + 1}</div></button>`).join('');
+    const names = places.map(([i, col]) => `<div style="grid-column:${col}" data-act="rank" data-id="${list[i].t.id}">${esc(list[i].t.name)}${mark(list[i].t)}
+      <div class="grams">${point(list[i].score)}</div>${ended(list[i].t)}</div>`).join('');
+    const rows = list.slice(3).map((x, i) => `<button class="rankrow" data-act="rank" data-id="${x.t.id}">
+      <div class="row"><span><span class="muted">${i + 4}</span>&nbsp; ${esc(x.t.name)}${mark(x.t)}</span><b class="grams">${point(x.score)}</b></div>
+      ${ended(x.t)}<div class="rankbar"><i style="width:${Math.min(100, x.score * 10)}%"></i></div></button>`).join('');
+    return `<div class="card" id="rating"><h2>Рейтинг чая</h2>
+      <div class="grid2">${[['all', 'За всё время'], ['month', 'За 30 дней']].map(([id, name]) =>
+        `<button class="${id === period ? 'on-chip' : ''}" data-act="rankperiod" data-id="${id}">${name}</button>`).join('')}</div>
+      ${list.length ? `<div class="podium">${podium}</div><div class="podnames">${names}</div>${rows}`
+        : '<p class="muted">За этот период чаепитий не было.</p>'}</div>`;
+  }
+
+  actions.rankperiod = d => {
+    period = d.id;
+    $('#rating').outerHTML = card();
+    paintLeaves();
+    buzz('light');
+  };
+
+  actions.rank = d => {
+    const list = ranking(), i = list.findIndex(x => x.t.id === d.id), x = list[i];
+    if (!x) return;
+    openSheet(`<h2>${esc(x.t.name)}</h2>
+      <p>Место: <b class="grams">${i + 1}</b> из ${list.length}, балл <b class="grams">${point(x.score)}</b> из 10</p>
+      <p>Средняя оценка ${fmt(x.rating)} · ${cups(x.n)}</p>
+      <p class="muted">За оценку: ${point(x.taste)} из 8. За частоту: ${point(x.often)} из 2.</p>
+      ${x.n < 3 ? '<p class="muted">Чаепитий пока мало, поэтому балл за оценку приближен к вашей средней.</p>' : ''}
+      <button class="main" style="margin-top:10px" data-act="tea" data-id="${x.t.id}">Открыть чай</button>`);
+    $('#sheetBody').scrollTop = 0;
+  };
+
+  return card;
+})();
 
 // ---------- Запуск ----------
 (async () => {
