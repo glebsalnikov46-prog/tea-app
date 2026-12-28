@@ -329,6 +329,12 @@ nav>div{max-width:448px;margin:auto}
 .raw .jar:not(.cake){filter:none!important}
 .teapack{position:absolute;left:-12%;bottom:0;width:124%;height:98%;background:center bottom/contain no-repeat}
 .leaves .packpick{background-size:contain;background-position:center;background-repeat:no-repeat}
+.leaf.pale{filter:brightness(1.08) saturate(1.05)}
+.leaf.balls{clip-path:none;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200' viewBox='0 0 100 200'%3E%3Ccircle cx='13' cy='17' r='15'/%3E%3Ccircle cx='41' cy='15' r='15'/%3E%3Ccircle cx='69' cy='18' r='15'/%3E%3Ccircle cx='96' cy='15' r='15'/%3E%3Crect y='17' width='100' height='183'/%3E%3C/svg%3E") 0 0/100% auto no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200' viewBox='0 0 100 200'%3E%3Ccircle cx='13' cy='17' r='15'/%3E%3Ccircle cx='41' cy='15' r='15'/%3E%3Ccircle cx='69' cy='18' r='15'/%3E%3Ccircle cx='96' cy='15' r='15'/%3E%3Crect y='17' width='100' height='183'/%3E%3C/svg%3E") 0 0/100% auto no-repeat}
+.puer.white .disc{background-color:#d8cbb2}
+.puer.white .crumb{display:none}
 </style>
 </head>
 <body>
@@ -399,7 +405,7 @@ const logsOf = id => logs.filter(l => l.tea === id);
 const drunk = id => logsOf(id).reduce((s, l) => s + l.grams, 0);
 const left = t => Math.max(0, Math.round((t.stock - drunk(t.id)) * 100) / 100);
 const JAR = 200; // граммов в полной банке
-const JARS = { 'Да Хун Пао': 100 }; // виды с другим объёмом банки
+const JARS = { 'Да Хун Пао': 100, 'Белый чай': 100 }; // виды с другим объёмом банки
 const part = t => Math.min(1, left(t) / (JARS[t.kind] || JAR));
 const teaOf = id => teas.find(t => t.id === id);
 
@@ -733,8 +739,9 @@ teaSheet = t => {
   else box.insertAdjacentHTML('beforebegin', change);
   loadKind(t.kind).then(() => {
     const list = Object.entries(leaves[t.kind] || {}), now = isTeaPack(t) ? TEA_PACKS[t.kind] + '.png' : leafSrc(t); if (TEA_PACKS[t.kind] && list.length) list.push([PACK_LEAF, TEA_PACKS[t.kind] + '.png']);
+    if (LOOSE_CAKES[t.kind] && list.length) list.push([CAKE_LEAF, LOOSE_CAKES[t.kind]]);
     if (list.length < 2) return;
-    box.innerHTML = `<p class="muted">${CAKES[t.kind] ? 'Вид блина' : TEA_PACKS[t.kind] ? 'Россыпь в банке или упаковка' : 'Вид чая в банке'}</p><div class="leaves">${list.map(([n, src]) =>
+    box.innerHTML = `<p class="muted">${CAKES[t.kind] ? 'Вид блина' : TEA_PACKS[t.kind] ? 'Россыпь в банке или упаковка' : LOOSE_CAKES[t.kind] ? 'Россыпь в банке или блин' : 'Вид чая в банке'}</p><div class="leaves">${list.map(([n, src]) =>
       `<button class="${src === now ? 'sel' : ''} ${+n === PACK_LEAF ? 'packpick' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
         style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`;
   });
@@ -2289,6 +2296,44 @@ showGift = () => {
   packGiftBase();
   const jar = $('#gift .jar');
   if (gift && jar && isTeaPack(gift)) makeTeaPack(jar, gift.kind, false);
+};
+
+// ---------- Белый чай: россыпь или блин ----------
+const LOOSE_CAKES = { 'Белый чай': 'white-cake.jpg' };
+const CAKE_LEAF = 11; // номер вида «блин»
+const BALL_LEAF = 2; // white2.jpg – чай шариками
+const isLooseCake = x => !!LOOSE_CAKES[x.kind] && x.leaf === CAKE_LEAF;
+
+const looseSrcBase = leafSrc;
+leafSrc = x => isLooseCake(x) ? LOOSE_CAKES[x.kind] : looseSrcBase(x);
+
+function paintWhite(jar, x) {
+  const leaf = jar.querySelector('.leaf'), white = x.kind === 'Белый чай';
+  if (leaf) {
+    leaf.classList.toggle('pale', white);
+    leaf.classList.toggle('balls', white && x.leaf === BALL_LEAF);
+  }
+  if (!isLooseCake(x)) return;
+  makeCake(jar, x.kind, LOOSE_CAKES[x.kind], 1);
+  const cake = jar.querySelector('.puer');
+  cake.classList.remove('undefined');
+  cake.classList.add('white');
+}
+
+const whitePaintBase = paintLeaves;
+paintLeaves = () => {
+  whitePaintBase();
+  document.querySelectorAll('#app .jar').forEach(jar => {
+    const t = teaOf(jar.querySelector('[data-leaf]')?.dataset.leaf || jar.closest('.museum')?.dataset.id);
+    if (t) paintWhite(jar, t);
+  });
+};
+
+const whiteGiftBase = showGift;
+showGift = () => {
+  whiteGiftBase();
+  const jar = $('#gift .jar');
+  if (gift && jar) paintWhite(jar, gift);
 };
 
 // ---------- Запуск ----------
