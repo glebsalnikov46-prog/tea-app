@@ -97,8 +97,8 @@ const tg = window.Telegram?.WebApp;
 const inTg = !!tg?.initData;
 const cloud = inTg && tg.isVersionAtLeast('6.9');
 const KINDS = ['Габа', 'Да Хун Пао', 'Другой улун', 'Шу пуэр', 'Шен пуэр', 'Красный', 'Зелёный', 'Другой'];
-const FLAVORS = ['Мёд', 'Ягоды', 'Обжарка', 'Сухофрукты', 'Хлебные корки', 'Цветы', 'Карамель', 'Орехи', 'Древесина', 'Минеральность'];
-const COLORS = ['#f6b04c', '#d9574a', '#8a4b2a', '#c98a5e', '#e0c08a', '#d98fb0', '#e67e32', '#a77b52', '#6f5a48', '#8fa3a8'];
+const FLAVORS = ['Мёд', 'Ягоды', 'Обжарка', 'Сухофрукты', 'Хлебные корки', 'Цветы', 'Карамель', 'Орехи', 'Древесина', 'Минеральность', 'Сдоба', 'Выпечка', 'Ягодно-фруктовая кислинка', 'Пряность', 'Цветочный мёд', 'Кофе'];
+const COLORS = ['#f6b04c', '#d9574a', '#8a4b2a', '#c98a5e', '#e0c08a', '#d98fb0', '#e67e32', '#a77b52', '#6f5a48', '#8fa3a8', '#ffe6b8', '#c9822f', '#c2185b', '#b8402a', '#ffd23f', '#704832'];
 const LOW = 20;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -280,7 +280,7 @@ function teaSheet(t) {
     <p>Осталось <b class="grams">${fmt(left(t))} г</b> из ${fmt(t.cap)} г</p><p>${forecast(t)}</p>
     ${list.length ? `<p>Проливов: в среднем ${fmt(avg(list.map(l => l.pours)))}, максимум ${Math.max(...list.map(l => l.pours))}</p>
     <p>Оценки: ${list.slice(0, 10).reverse().map(l => l.rating).join(' → ')}</p>` : ''}
-    ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
+   <button style="width:100%;margin:8px 0" data-act="profile" data-id="${t.id}">Вкусовой профиль</button> ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
     <div class="grid2"><button class="${t.again === 1 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="1">Брать снова</button>
     <button class="${t.again === 0 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="0">Не брать</button></div>
     <input id="fAmount" inputmode="decimal" placeholder="Граммы">
@@ -468,6 +468,36 @@ actions.leaf = async d => {
 Promise.all(Array.from({ length: 10 }, async (_, i) => {
   try { leaves[i + 1] = (await loadImage(`gaba${i + 1}.jpg`)).src; } catch {}
 })).then(paintLeaves);
+
+// ---------- Вкусовой профиль чая ----------
+actions.profile = d => {
+  const t = teaOf(d.id), list = logsOf(t.id);
+  const items = FLAVORS.map((name, i) => {
+    const noted = list.filter(l => l.flavors.includes(i));
+    return { name, color: COLORS[i], times: noted.length, score: noted.reduce((s, l) => s + l.rating, 0) };
+  }).filter(x => x.score).sort((a, b) => b.score - a.score);
+  const total = items.reduce((s, x) => s + x.score, 0), C = 2 * Math.PI * 70;
+  let pos = 0;
+  const arcs = items.map(x => {
+    const len = x.score / total * C, gap = items.length > 1 ? 3 : 0;
+    const arc = `<circle cx="100" cy="100" r="70" fill="none" stroke="${x.color}" stroke-width="30"
+      stroke-dasharray="${Math.max(1, len - gap)} ${C}" stroke-dashoffset="${-pos}"/>`;
+    pos += len;
+    return arc;
+  }).join('');
+  const chart = total ? `<svg viewBox="0 0 200 200" style="display:block;width:70%;margin:10px auto;filter:drop-shadow(0 0 12px rgba(240,140,50,.4))">
+      <g transform="rotate(-90 100 100)">${arcs}</g>
+      <text x="100" y="103" text-anchor="middle" fill="#fff4e8" font-size="30" font-weight="600">${fmt(avg(list.map(l => l.rating)))}</text>
+      <text x="100" y="121" text-anchor="middle" fill="#b9a08e" font-size="11">средняя оценка</text></svg>
+    ${items.map(x => { const p = Math.round(x.score / total * 100); return `<div style="margin:12px 0">
+      <div class="row"><span>${x.name} <span class="muted">×${x.times}</span></span><b>${p} %</b></div>
+      <div style="height:8px;margin-top:5px;border-radius:8px;background:rgba(255,255,255,.08)">
+      <div style="width:${p}%;height:100%;border-radius:8px;background:${x.color}"></div></div></div>`; }).join('')}`
+    : '<p class="muted">Профиль появится, когда вы отметите вкусы в чаепитии с этим чаем.</p>';
+  openSheet(`<h2>${esc(t.name)}: вкусовой профиль</h2>${chart}
+    <button style="width:100%;margin-top:10px" data-act="tea" data-id="${t.id}">Назад к чаю</button>`);
+  $('#sheetBody').scrollTop = 0;
+};
 
 // ---------- Запуск ----------
 (async () => {
