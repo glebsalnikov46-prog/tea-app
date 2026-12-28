@@ -117,6 +117,18 @@ nav>div{max-width:448px;margin:auto}
 #award .medal{width:170px;height:170px;margin:22px auto;font-size:76px;border-width:5px;
  box-shadow:0 0 70px rgba(240,140,50,.65),inset 0 0 22px rgba(60,20,5,.5);animation:medal .8s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes medal{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
+#gift{position:fixed;inset:0;z-index:12;display:flex;overflow:auto;padding:20px;text-align:center;
+ background:radial-gradient(circle at 50% 38%,rgba(225,120,40,.38),transparent 55%),#0a0503;animation:dim .8s}
+#gift>div{width:100%;max-width:360px;margin:auto}
+#gift .spot{position:relative;width:190px;margin:18px auto 22px}
+#gift .jar{width:100%;filter:drop-shadow(0 0 34px rgba(255,150,60,.6))}
+#gift h2{font-size:24px;margin:0 0 6px;overflow-wrap:anywhere}
+#gift .from{font-size:20px;font-weight:600}
+#gift .chips{justify-content:center;margin:14px 0}
+#gift .chips span{padding:7px 13px;border-radius:20px;border:1px solid var(--line);background:rgba(240,150,60,.2)}
+#gift .btns{display:grid;gap:10px;margin-top:18px}
+.wish{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.wish .row{justify-content:flex-start;margin-top:8px}
 </style>
 </head>
 <body>
@@ -161,7 +173,7 @@ const db = {
     for (const [k, v] of Object.entries(out)) {
       if (!v) continue;
       if (k.startsWith('tea_')) teas.push(JSON.parse(v));
-      if (k.startsWith('log_')) logs.push(JSON.parse(v));
+      if (k.startsWith('log_')) logs.push(JSON.parse(v)); if (k.startsWith('wish_')) wishes.push(JSON.parse(v)); if (k === 'my_settings') Object.assign(me, JSON.parse(v));
     }
     sortLogs();
   },
@@ -313,7 +325,7 @@ function teaSheet(t) {
     <p>Осталось <b class="grams">${fmt(left(t))} г</b> из ${fmt(t.cap)} г</p><p>${forecast(t)}</p>
     ${list.length ? `<p>Проливов: в среднем ${fmt(avg(list.map(l => l.pours)))}, максимум ${Math.max(...list.map(l => l.pours))}</p>
     <p>Оценки: ${list.slice(0, 10).reverse().map(l => l.rating).join(' → ')}</p>` : ''}
-   <button style="width:100%;margin:8px 0" data-act="profile" data-id="${t.id}">Вкусовой профиль</button> ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
+   <button style="width:100%;margin:8px 0" data-act="profile" data-id="${t.id}">Вкусовой профиль</button><button style="width:100%;margin:0 0 8px" data-act="gift" data-id="${t.id}">Угостить друга</button> ${left(t) ? `<button class="main" data-act="drink" data-id="${t.id}">Выпил этот чай</button>` : ''}
     <div class="grid2"><button class="${t.again === 1 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="1">Брать снова</button>
     <button class="${t.again === 0 ? 'on-chip' : ''}" data-act="again" data-id="${t.id}" data-n="0">Не брать</button></div>
     <input id="fAmount" inputmode="decimal" placeholder="Граммы">
@@ -693,7 +705,7 @@ const AWARDS = [
   { id: 'kilo', icon: '\u{1F3C6}', name: 'Первый килограмм', text: 'Выпить 1000 г чая', goal: 1000, unit: ' г',
     value: l => Math.round(l.reduce((s, x) => s + x.grams, 0) * 10) / 10 },
   { id: 'critic', icon: '\u{1F9D0}', name: 'Честный критик', text: 'Поставить чаю 1 или 2', goal: 1, value: l => l.filter(x => x.rating <= 2).length },
-  { id: 'again', icon: '\u{1F331}', name: 'Второе дыхание', text: 'Докупить чай из музея', goal: 1, days: revivedDays }
+  { id: 'again', icon: '\u{1F331}', name: 'Второе дыхание', text: 'Докупить чай из музея', goal: 1, days: revivedDays }, { id: 'generous', icon: '\u{1F381}', name: 'Щедрая душа', text: 'Угостить друзей 3 раза', goal: 3, days: () => me.gifts }
 ];
 
 // Считает прогресс и находит день, когда медаль открылась
@@ -702,7 +714,7 @@ function awardState() {
   return AWARDS.map(a => {
     if (a.days) {
       const days = a.days();
-      return { ...a, now: Math.min(1, days.length), open: days.length > 0, day: days[0] };
+      return { ...a, now: Math.min(a.goal, days.length), open: days.length >= a.goal, day: days[a.goal - 1] };
     }
     const now = a.value(all), open = now >= a.goal;
     let day = '';
@@ -765,6 +777,158 @@ for (const name of ['save', 'buy', 'fix']) {
   };
 }
 
+// ---------- Угостить друга ----------
+const BOT = 'teaevening_bot';
+const me = { name: '', gifts: [] };
+let wishes = [], gift = null, pendingWish = null;
+
+const pack = data => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data))))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = s => JSON.parse(new TextDecoder().decode(
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+
+function poursText(n) {
+  const a = n % 10, b = n % 100;
+  const word = a === 1 && b !== 11 ? 'пролив' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'пролива' : 'проливов';
+  return `Держит ${n} ${word}`;
+}
+
+function giftInfo(t) {
+  const own = logsOf(t.id);
+  return {
+    rating: own.length ? Math.round(avg(own.map(l => l.rating)) * 10) / 10 : 0,
+    pours: most(own.map(l => l.pours)),
+    flavors: FLAVORS.map((_, i) => ({ i, n: own.filter(l => l.flavors.includes(i)).length }))
+      .filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 5).map(x => x.i)
+  };
+}
+
+async function sendGift(t) {
+  const g = giftInfo(t);
+  const link = `https://t.me/${BOT}?startapp=gift_` +
+    pack([t.name, KINDS.indexOf(t.kind), t.leaf || 0, g.rating, g.pours, g.flavors, me.name]);
+  const tastes = g.flavors.slice(0, 3).map(i => FLAVORS[i]).join(', ').toLowerCase();
+  const text = [
+    `Угощаю тебя чаем: ${t.name}${g.rating ? `, ${fmt(g.rating)} из 5` : ''}.`,
+    tastes && tastes[0].toUpperCase() + tastes.slice(1) + '.',
+    g.pours && poursText(g.pours) + '.',
+    'Открой банку по ссылке!'
+  ].filter(Boolean).join(' ');
+
+  me.gifts.push(iso());
+  try { await db.set('my_settings', me); } catch (err) { console.error(err); }
+  closeSheet();
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (inTg) tg.openTelegramLink(url); else window.open(url, '_blank');
+  if (me.gifts.length === 3) {
+    awardQueue.push(awardState().find(a => a.id === 'generous'));
+    nextAward();
+  }
+}
+
+actions.gift = async d => {
+  if (me.name) return sendGift(teaOf(d.id));
+  openSheet(`<h2>Как вас представить?</h2><p class="muted">Друг увидит: «Имя угощает вас чаем». Спрошу только один раз.</p>
+    <input id="fMe" maxlength="20" placeholder="Ваше имя" value="${esc((tg?.initDataUnsafe?.user?.first_name || '').slice(0, 20))}">
+    <button class="main" data-act="giftname" data-id="${d.id}">Угостить друга</button>`);
+};
+actions.giftname = async d => {
+  const name = $('#fMe').value.trim();
+  if (!name) return toast('Напишите имя');
+  me.name = name;
+  await sendGift(teaOf(d.id));
+};
+
+// ---------- Карточка, которую видит друг ----------
+function readGift() {
+  const p = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp') || '';
+  if (!p.startsWith('gift_')) return null;
+  try {
+    const [name, kind, leaf, rating, pours, flavors, from] = unpack(p.slice(5));
+    return {
+      name: String(name).slice(0, 60),
+      kind: KINDS[kind] || 'Другой',
+      leaf: Number.isInteger(leaf) && leaf > 0 && leaf < 11 ? leaf : 0,
+      rating: Math.max(0, Math.min(5, +rating || 0)),
+      pours: Math.max(0, Math.min(30, Math.round(+pours || 0))),
+      flavors: Array.isArray(flavors) ? flavors.filter(i => Number.isInteger(i) && FLAVORS[i]).slice(0, 5) : [],
+      from: String(from).slice(0, 20)
+    };
+  } catch (err) {
+    console.error(err);
+    toast('Не удалось открыть угощение');
+    return null;
+  }
+}
+
+function showGift() {
+  gift = readGift();
+  if (!gift) return;
+  const box = document.createElement('div');
+  box.id = 'gift';
+  box.innerHTML = `<div><div class="from">${esc(gift.from)} угощает вас чаем</div>
+    <div class="spot"><div class="jar"><div class="leaf"></div><div class="glass"></div></div>${steam}</div>
+    <h2>${esc(gift.name)}</h2>
+    ${gift.rating ? `<div class="grams">Оценка ${fmt(gift.rating)} из 5</div>` : ''}
+    ${gift.flavors.length ? `<div class="chips">${gift.flavors.map(i => `<span>${FLAVORS[i]}</span>`).join('')}</div>` : ''}
+    ${gift.pours ? `<div class="muted">${poursText(gift.pours)}</div>` : ''}
+    <div class="btns"><button class="main" data-act="wish">Хочу попробовать</button>
+    <button data-act="closegift">${teas.length ? 'Открыть мою полку' : 'Завести свою полку'}</button></div></div>`;
+  document.body.append(box);
+  const leaf = box.querySelector('.leaf');
+  if (gift.leaf) leaf.style.setProperty('--tea', `url("${new URL(`gaba${gift.leaf}.jpg`, location.href).href}")`);
+  setTimeout(() => { leaf.style.height = '70%'; }, 400);
+  buzz('medium');
+}
+
+actions.closegift = () => { $('#gift')?.remove(); tab = 'shelf'; render(); scrollTo(0, 0); };
+actions.wish = async () => {
+  const known = wishes.some(w => w.name === gift.name && w.from === gift.from);
+  if (!known) {
+    const w = { ...gift, id: newId() };
+    await db.set('wish_' + w.id, w);
+    wishes.push(w);
+  }
+  actions.closegift();
+  toast(known ? 'Этот чай уже в вашем списке' : 'Сохранил в «Хочу попробовать»');
+};
+
+// ---------- Список «Хочу попробовать» ----------
+const shelfBase = shelfView;
+shelfView = () => shelfBase() + (wishes.length ? `<div class="card" style="margin-top:18px"><h2>Хочу попробовать</h2>
+  ${wishes.map(w => `<div class="wish"><b>${esc(w.name)}</b>
+    <div class="muted">Советует ${esc(w.from)}${w.rating ? ` · ${fmt(w.rating)} из 5` : ''}</div>
+    ${w.flavors.length ? `<div>${w.flavors.map(i => FLAVORS[i]).join(', ')}</div>` : ''}
+    <div class="row"><button data-act="wishbuy" data-id="${w.id}">Купил</button>
+    <button data-act="wishdel" data-id="${w.id}">Убрать</button></div></div>`).join('')}</div>` : '');
+
+actions.add = () => { pendingWish = null; addSheet(); };
+actions.wishbuy = d => {
+  const w = wishes.find(x => x.id === d.id);
+  addSheet();
+  pendingWish = w;
+  $('#fName').value = w.name;
+  $('#fKind').value = w.kind;
+};
+actions.wishdel = async d => {
+  if (!await ask('Убрать чай из списка?')) return;
+  await db.del('wish_' + d.id);
+  wishes = wishes.filter(w => w.id !== d.id);
+  render();
+};
+
+const createBase = actions.create;
+actions.create = async (d, el) => {
+  const count = teas.length, w = pendingWish;
+  await createBase(d, el);
+  if (!w || teas.length === count) return;
+  pendingWish = null;
+  if (leaves[w.leaf]) await saveTea(teas[teas.length - 1], { leaf: w.leaf });
+  await db.del('wish_' + w.id);
+  wishes = wishes.filter(x => x.id !== w.id);
+  render();
+};
+
 // ---------- Запуск ----------
 (async () => {
   if (inTg) try {
@@ -777,7 +941,7 @@ for (const name of ['save', 'buy', 'fix']) {
     if (!tg && location.hash.includes('tgWebApp')) throw new Error('Нет модуля Telegram');
     await db.load();
     render();
-    if (inTg && !cloud) toast('Обновите Telegram, чтобы записи хранились в облаке');
+    showGift(); if (inTg && !cloud) toast('Обновите Telegram, чтобы записи хранились в облаке');
   } catch (err) {
     console.error(err);
     $('#app').innerHTML = '<div class="card">Не удалось загрузить записи. Проверьте интернет и откройте приложение заново.</div>';
