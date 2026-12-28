@@ -327,6 +327,8 @@ nav>div{max-width:448px;margin:auto}
 .puer.shen .crumb{background-color:#5e5831}
 @media(prefers-reduced-motion:reduce){.puer i{transition:none!important}}
 .raw .jar:not(.cake){filter:none!important}
+.teapack{position:absolute;left:-12%;bottom:0;width:124%;height:98%;background:center bottom/contain no-repeat}
+.leaves .packpick{background-size:contain;background-position:center;background-repeat:no-repeat}
 </style>
 </head>
 <body>
@@ -730,10 +732,10 @@ teaSheet = t => {
   if (t.kind) $('#sheetBody [data-act="hide"]').insertAdjacentHTML('beforebegin', change);
   else box.insertAdjacentHTML('beforebegin', change);
   loadKind(t.kind).then(() => {
-    const list = Object.entries(leaves[t.kind] || {}), now = leafSrc(t);
+    const list = Object.entries(leaves[t.kind] || {}), now = isTeaPack(t) ? TEA_PACKS[t.kind] + '.png' : leafSrc(t); if (TEA_PACKS[t.kind] && list.length) list.push([PACK_LEAF, TEA_PACKS[t.kind] + '.png']);
     if (list.length < 2) return;
-    box.innerHTML = `<p class="muted">${CAKES[t.kind] ? 'Вид блина' : 'Вид чая в банке'}</p><div class="leaves">${list.map(([n, src]) =>
-      `<button class="${src === now ? 'sel' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
+    box.innerHTML = `<p class="muted">${CAKES[t.kind] ? 'Вид блина' : TEA_PACKS[t.kind] ? 'Россыпь в банке или упаковка' : 'Вид чая в банке'}</p><div class="leaves">${list.map(([n, src]) =>
+      `<button class="${src === now ? 'sel' : ''} ${+n === PACK_LEAF ? 'packpick' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
         style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`;
   });
 };
@@ -1130,7 +1132,7 @@ function readGift() {
     return {
       name: String(name).slice(0, 60),
       kind: KIND_CODES[kind] || '',
-      leaf: Number.isInteger(leaf) && leaf > 0 && leaf < 11 ? leaf : 0,
+      leaf: Number.isInteger(leaf) && leaf > 0 && leaf < 12 ? leaf : 0,
       rating: Math.max(0, Math.min(5, +rating || 0)),
       pours: Math.max(0, Math.min(30, Math.round(+pours || 0))),
       flavors: Array.isArray(flavors) ? flavors.filter(i => Number.isInteger(i) && FLAVORS[i]).slice(0, 5) : [],
@@ -2254,6 +2256,39 @@ showGift = () => {
   if (!g || !jar || !CAKES[g.kind]) return;
   makeCake(jar, g.kind, '', 1);
   loadKind(g.kind).then(() => makeCake(jar, g.kind, leafSrc(g), 1));
+};
+
+// ---------- Чай в упаковке ----------
+const TEA_PACKS = { 'Да Хун Пао': 'dahongpao-pack' };
+const PACK_LEAF = 11; // номер вида «упаковка»
+const PACK_HALF = 50; // меньше этого веса квадратик отломан
+const isTeaPack = x => !!TEA_PACKS[x.kind] && x.leaf === PACK_LEAF;
+
+function makeTeaPack(jar, kind, broken) {
+  let box = jar.querySelector('.teapack');
+  if (!box) {
+    jar.classList.add('cake');
+    jar.querySelector('.glass').insertAdjacentHTML('afterend', '<i class="teapack"></i>');
+    box = jar.querySelector('.teapack');
+  }
+  box.style.backgroundImage = `url("${TEA_PACKS[kind]}${broken ? '-half' : ''}.png")`;
+}
+
+const packPaintBase = paintLeaves;
+paintLeaves = () => {
+  packPaintBase();
+  document.querySelectorAll('#app .jar').forEach(jar => {
+    const id = jar.querySelector('[data-leaf]')?.dataset.leaf || jar.closest('.museum')?.dataset.id;
+    const t = teaOf(id);
+    if (t && isTeaPack(t)) makeTeaPack(jar, t.kind, !!jar.closest('.shelf') && left(t) < PACK_HALF);
+  });
+};
+
+const packGiftBase = showGift;
+showGift = () => {
+  packGiftBase();
+  const jar = $('#gift .jar');
+  if (gift && jar && isTeaPack(gift)) makeTeaPack(jar, gift.kind, false);
 };
 
 // ---------- Запуск ----------
