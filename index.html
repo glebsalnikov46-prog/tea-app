@@ -393,7 +393,7 @@ const actions = {
     if (inTg) try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
     tab = 'shelf'; render(); scrollTo(0, 0); toast(left(teaOf(log.tea)) ? 'Записал. Приятного вечера!' : 'Банка опустела и переехала в музей');
   },
-  async again(d) { const t = teaOf(d.id); await saveTea(t, { again: +d.n }); teaSheet(t); },
+  async again(d) { const t = teaOf(d.id); await saveTea(t, { again: t.again === +d.n ? null : +d.n }); teaSheet(t); },
   async buy(d) {
     const t = teaOf(d.id), n = num($('#fAmount').value);
     if (!(n > 0)) return toast('Укажите, сколько граммов докупили');
