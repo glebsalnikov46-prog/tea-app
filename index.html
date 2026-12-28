@@ -73,6 +73,17 @@ nav>div{max-width:448px;margin:auto}
 #toast.show{transform:translate(-50%,0)}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
 @media(prefers-reduced-motion:reduce){.steam,.main{animation:none}}
+.shelf{overflow:hidden;align-items:start}
+.board{pointer-events:none}
+.item:nth-child(3n+1) .board{margin-left:-8px}
+.item:nth-child(3n) .board{margin-right:-8px}
+.item:last-child .board{margin-right:-300%}
+.leaf{background-size:118%}
+.steam{width:40px;background:rgba(255,240,228,.6);filter:blur(12px)}
+.leaves{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 14px}
+.leaves button{aspect-ratio:1;padding:0;background-size:cover}
+.leaves .sel{outline:3px solid var(--amber)}
+
 </style>
 </head>
 <body>
@@ -291,7 +302,7 @@ const actions = {
   drink(d) {
     const t = d.id ? teaOf(d.id) : teas.find(x => x.id === logs[0]?.tea && !x.hidden && left(x) > 0)
       || teas.find(x => !x.hidden && left(x) > 0);
-    form = { tea: t.id, grams: logsOf(t.id)[0]?.grams || 10, pours: 7, rating: 0, flavors: [], film: '', day: iso() };
+    form = { tea: t.id, grams: logsOf(t.id)[0]?.grams || 10, pours: logsOf(t.id)[0]?.pours || 7, rating: 0, flavors: [], film: '', day: iso() };
     closeSheet(); tab = 'drink'; render(); scrollTo(0, 0);
   },
   pour(d) { form.pours = Math.min(30, Math.max(1, form.pours + +d.n)); $('#pours').textContent = form.pours; },
@@ -361,7 +372,13 @@ document.addEventListener('input', e => {
   if (!field || !form) return;
   form[field] = field === 'grams' ? +e.target.value : e.target.value;
   if (field === 'grams') $('#grams').textContent = fmt(Math.min(form.grams, left(teaOf(form.tea)))) + ' г';
-  if (field === 'tea') render();
+  if (field === 'tea') {
+    const last = logsOf(form.tea)[0];
+    form.grams = last?.grams || 10;
+    form.pours = last?.pours || 7;
+    render();
+  }
+
 });
 
 // ---------- Картинки ----------
@@ -405,6 +422,51 @@ async function loadPictures() {
   if (jar) try { setVar('--jar', cutJar(jar)); }
   catch { document.body.classList.add('raw'); setVar('--jar', jar.src); }
 }
+
+// ---------- Вид чая в банке ----------
+const leaves = {};
+
+function pickLeaf(t) {
+  const all = Object.keys(leaves).map(Number);
+  const used = n => teas.filter(x => !x.hidden && x.leaf === n).length;
+  const min = Math.min(...all.map(used));
+  const free = all.filter(n => used(n) === min);
+  t.leaf = free[Math.floor(Math.random() * free.length)];
+  db.set('tea_' + t.id, t).catch(console.error);
+}
+
+function paintLeaves() {
+  if (!Object.keys(leaves).length) return;
+  document.querySelectorAll('[data-leaf]').forEach(el => {
+    const t = teaOf(el.dataset.leaf);
+    if (t.kind === 'Габа' && !t.leaf) pickLeaf(t);
+    if (leaves[t.leaf]) el.style.setProperty('--tea', `url("${leaves[t.leaf]}")`);
+  });
+}
+
+const renderBase = render;
+render = () => { renderBase(); paintLeaves(); };
+
+const teaSheetBase = teaSheet;
+teaSheet = t => {
+  teaSheetBase(t);
+  const list = Object.entries(leaves);
+  if (!list.length) return;
+  $('#sheetBody .main, #sheetBody .grid2').insertAdjacentHTML('beforebegin',
+    `<p class="muted">Вид чая в банке</p><div class="leaves">${list.map(([n, src]) =>
+      `<button class="${+n === t.leaf ? 'sel' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
+        style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`);
+};
+
+actions.leaf = async d => {
+  const t = teaOf(d.id);
+  await saveTea(t, { leaf: +d.n });
+  render(); teaSheet(t);
+};
+
+Promise.all(Array.from({ length: 10 }, async (_, i) => {
+  try { leaves[i + 1] = (await loadImage(`gaba${i + 1}.jpg`)).src; } catch {}
+})).then(paintLeaves);
 
 // ---------- Запуск ----------
 (async () => {
