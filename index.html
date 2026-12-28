@@ -397,7 +397,8 @@ const logsOf = id => logs.filter(l => l.tea === id);
 const drunk = id => logsOf(id).reduce((s, l) => s + l.grams, 0);
 const left = t => Math.max(0, Math.round((t.stock - drunk(t.id)) * 100) / 100);
 const JAR = 200; // граммов в полной банке
-const part = t => Math.min(1, left(t) / JAR);
+const JARS = { 'Да Хун Пао': 100 }; // виды с другим объёмом банки
+const part = t => Math.min(1, left(t) / (JARS[t.kind] || JAR));
 const teaOf = id => teas.find(t => t.id === id);
 
 function forecast(t) {
