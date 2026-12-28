@@ -226,6 +226,40 @@ nav>div{max-width:448px;margin:auto}
 @keyframes vapor{0%{opacity:0;transform:translateY(12px)}50%{opacity:.75}100%{opacity:0;transform:translateY(-16px)}}
 @keyframes swim{from{transform:rotate(0deg) translateY(-42px)}to{transform:rotate(360deg) translateY(-42px)}}
 @media(prefers-reduced-motion:reduce){.art .glow,.art .vapor,.art .swim,.art .new .fade,.art .new .sunrise{animation:none}}
+.gallery .art{filter:none}
+.art .hanzi{fill:#ffe2b0;text-anchor:middle;font-family:serif;font-weight:600}
+.art .flap{transform-origin:166px 180px;animation:flap 3.5s ease-in-out infinite}
+.art .flake{fill:#fff4e8;animation:flake 6s linear infinite}
+@keyframes flap{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-13deg) scaleY(.88)}}
+@keyframes flake{0%{opacity:0;transform:translateY(-30px)}20%,75%{opacity:.85}100%{opacity:0;transform:translateY(150px)}}
+@media(prefers-reduced-motion:reduce){.art .flap,.art .flake{animation:none}}
+.art .lit{fill:#ffb454;opacity:0}
+.art .lids{fill:none;stroke:#ffd9a0;stroke-width:2.5;stroke-linecap:round;opacity:0}
+.art.done .moth{transform-origin:170px 160px;animation:moth 7s ease-in-out infinite alternate}
+.art.done .moth.two{animation-duration:8.5s}
+.art.done .moth .sprout{animation:beat .28s ease-in-out infinite alternate}
+.art.done .sunrise{animation:sunloop 16s ease-in-out infinite}
+.art.done .lit{animation:lit 16s ease-in-out infinite}
+.art.done .eyes{transform-origin:152px 128px;animation:doze 8s ease-in-out infinite}
+.art.done .lids{animation:lids 8s ease-in-out infinite}
+.art.done .pour{transform-origin:236px 140px;animation:pour 8s ease-in-out infinite}
+.art.done .twig{transform-origin:14px 50px;animation:twig 8s ease-in-out infinite}
+.art.done .stream{stroke-dasharray:1 1;animation:stream 8s linear infinite}
+.art.done .cloud{animation:cloud 9s ease-in-out infinite alternate}
+@keyframes moth{from{transform:rotate(12deg)}to{transform:rotate(-62deg)}}
+@keyframes beat{to{transform:scaleX(.45)}}
+@keyframes sunloop{0%,100%{transform:translateY(100px)}50%,75%{transform:none}}
+@keyframes lit{0%,12%,100%{opacity:0}50%,75%{opacity:.6}}
+@keyframes doze{0%,28%,92%,100%{transform:scaleY(1);opacity:1}44%,50%{transform:scaleY(.45);opacity:1}
+ 60%{transform:scaleY(.06);opacity:1}62%,74%{transform:scaleY(.06);opacity:0}76%{transform:scaleY(.06);opacity:1}}
+@keyframes lids{0%,58%,79%,100%{opacity:0}62%,74%{opacity:1}}
+@keyframes pour{0%,40%,82%,100%{transform:rotate(0deg)}50%,74%{transform:rotate(32deg)}}
+@keyframes twig{0%,40%,82%,100%{transform:rotate(0deg)}50%,74%{transform:rotate(-12deg)}}
+@keyframes stream{0%,42%{stroke-dashoffset:0;opacity:1}48%{stroke-dashoffset:-1;opacity:1}49%{stroke-dashoffset:-1;opacity:0}
+ 50%,80%{stroke-dashoffset:1;opacity:0}81%{stroke-dashoffset:1;opacity:1}86%,100%{stroke-dashoffset:0;opacity:1}}
+@keyframes cloud{from{transform:translateX(-6px)}to{transform:translateX(8px)}}
+.gallery .done *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.art.done *{animation:none!important}.art.done .lit{opacity:.6}}
 </style>
 </head>
 <body>
@@ -1216,7 +1250,7 @@ actions.dellog = async d => {
 // ---------- Картины: пять рисунков по 14 дней ----------
 const STEPS = 14;
 // Просмотр в браузере: адрес приложения + ?days=70. В Telegram не действует
-const demoDays = inTg ? 0 : Math.min(70, Math.max(0, parseInt(new URLSearchParams(location.search).get('days')) || 0));
+const demoDays = inTg ? 0 : Math.min(182, Math.max(0, parseInt(new URLSearchParams(location.search).get('days')) || 0));
 const teaDays = () => demoDays
   ? Array.from({ length: demoDays }, (_, i) => iso(new Date(Date.now() - (demoDays - 1 - i) * 864e5)))
   : [...new Set(logs.map(l => l.day))].sort();
@@ -1224,7 +1258,7 @@ const teaDays = () => demoDays
 document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="bladeFill"><stop offset="0" stop-color="#7a3f1f"/><stop offset="1" stop-color="#e0913f"/></linearGradient>
   <radialGradient id="lightFill"><stop offset="0" stop-color="#ffd27a" stop-opacity=".85"/>
-  <stop offset=".45" stop-color="#ff9d3c" stop-opacity=".4"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient></defs></svg>`);
+  <stop offset=".45" stop-color="#ff9d3c" stop-opacity=".4"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient><clipPath id="cakeClip"><circle cx="170" cy="148" r="110"/></clipPath><linearGradient id="cakeSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb0bd"/><stop offset=".45" stop-color="#e9dfc3"/><stop offset="1" stop-color="#d9b78a"/></linearGradient></defs></svg>`);
 
 const stemPath = (d, w, cls = '') => `<path class="stem ${cls}" pathLength="1" d="${d}" stroke-width="${w}"/>`;
 const shape = (d, fill, line = d) => `<path class="fade" fill="${fill}" d="${d}"/>` + stemPath(line, 3);
@@ -1278,11 +1312,11 @@ const TEAPOT = [
 ];
 
 const MOUNTAINS = [
-  ['Проступил дальний хребет', shape('M20 190L70 120L98 150L140 85L185 150L215 115L320 190V215H20Z', '#38200f', 'M20 190L70 120L98 150L140 85L185 150L215 115L320 190')],
-  ['Поднялся второй хребет', shape('M20 215L60 170L110 195L165 140L215 190L260 155L320 205V245H20Z', '#4a2917', 'M20 215L60 170L110 195L165 140L215 190L260 155L320 205')],
+  ['Проступил дальний хребет', shape('M20 190L70 120L98 150L140 85L185 150L215 115L320 190V215H20Z', '#38200f', 'M20 190L70 120L98 150L140 85L185 150L215 115L320 190') + '<path class="lit" d="M70 120L98 150L84 190L74 160ZM140 85L185 150L168 185L150 140ZM215 115L290 168L250 165L225 150Z"/>'],
+  ['Поднялся второй хребет', shape('M20 215L60 170L110 195L165 140L215 190L260 155L320 205V245H20Z', '#4a2917', 'M20 215L60 170L110 195L165 140L215 190L260 155L320 205') + '<path class="lit" d="M60 170L110 195L90 212L66 196ZM165 140L215 190L196 220L172 180ZM260 155L320 205L300 225L262 190Z"/>'],
   ['Между гор лёг туман', stemPath('M36 208H140M168 214H296', 7, 'mist')],
-  ['Вырос ближний холм', shape('M20 300V235C60 210 130 215 190 255C215 272 240 290 250 300Z', '#5e331c', 'M20 235C60 210 130 215 190 255')],
-  ['Показался чайный склон', shape('M120 300C170 250 240 215 320 225V300Z', '#6f3d20', 'M120 300C170 250 240 215 320 225')],
+  ['Вырос ближний холм', shape('M20 300V235C60 210 130 215 190 255C215 272 240 290 250 300Z', '#5e331c', 'M20 235C60 210 130 215 190 255') + '<path class="lit" d="M70 219C115 213 155 230 190 255C150 246 110 238 70 219Z"/>'],
+  ['Показался чайный склон', shape('M120 300C170 250 240 215 320 225V300Z', '#6f3d20', 'M120 300C170 250 240 215 320 225') + '<path class="lit" d="M190 247C235 226 280 220 320 225V246C280 238 235 240 190 247Z"/>'],
   ['Появилась первая терраса', stemPath('M192 256C235 240 280 238 320 244', 2.5)],
   ['Появилась вторая терраса', stemPath('M168 274C220 254 275 252 320 260', 2.5)],
   ['Появилась третья терраса', stemPath('M146 292C205 270 270 268 320 276', 2.5)],
@@ -1307,8 +1341,8 @@ const LANTERN = [
   ['На бумаге проявился лист', leafAt(138, 178, -25, .95)],
   ['Появился шнурок с бусиной', stemPath('M170 258V282', 3) + '<circle class="fade" cx="170" cy="284" r="6" fill="#f0a045"/>'],
   ['Распустилась кисточка', stemPath('M170 290L156 324M170 290L163 328M170 290V330M170 290L177 328M170 290L184 324', 2.5)],
-  ['Прилетел мотылёк', mothAt(62, 104, -20)],
-  ['Прилетел второй мотылёк', mothAt(284, 196, 25)],
+  ['Прилетел мотылёк', '<g class="moth">' + mothAt(62, 104, -20) + '</g>'],
+  ['Прилетел второй мотылёк', '<g class="moth two">' + mothAt(284, 196, 25) + '</g>'],
   ['Фонарь загорелся!', '<g class="fade"><circle class="glow" cx="170" cy="160" r="150" fill="url(#lightFill)"/></g>']
 ];
 
@@ -1329,12 +1363,239 @@ const CARP = [
   ['Карп поплыл, и пруд расцвёл!', flowerAt(272, 234, 1) + flowerAt(70, 114, .8)]
 ];
 
+const NEW_ART = (() => {
+  const circles = (list, r, fill) => list.map(([x, y]) =>
+    `<circle class="fade" cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join('');
+  const glow = (x, y, r) => `<g class="fade"><circle class="glow" cx="${x}" cy="${y}" r="${r}" fill="url(#lightFill)"/></g>`;
+  const vapor = (x, y) => `<path class="vapor" d="M${x} ${y}c-12 -16 12 -30 0 -48c-8 -14 8 -24 2 -36"/>
+    <path class="vapor two" d="M${x + 14} ${y}c-10 -14 10 -26 0 -42c-8 -14 6 -22 2 -32"/>`;
+  const hanzi = (x, y, size, chars) => `<g class="fade">${[...chars].map((c, i) =>
+    `<text class="hanzi" x="${x}" y="${y + i * size * 1.05}" font-size="${size}">${c}</text>`).join('')}</g>`;
+  const bloom = (x, y, size, fill, count) => `<g transform="translate(${x} ${y}) scale(${size})"><g class="sprout">
+    ${Array.from({ length: count }, (_, i) => `<ellipse cy="-15" rx="${70 / count}" ry="13" fill="${fill}" stroke="#ffd9a0" transform="rotate(${i * 360 / count})"/>`).join('')}
+    <circle r="7" fill="#ffc25e"/></g></g>`;
+  const peony = (x, y, size, fill) => bloom(x, y, size, fill, 7) + bloom(x, y, size * .58, fill, 6);
+  const coin = (x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 20})"><g class="sprout">
+    <circle r="20" fill="#d9882f" stroke="#ffd08a" stroke-width="2.5"/><circle r="14" fill="none" stroke="#ffd08a"/>
+    <rect x="-5" y="-5" width="10" height="10" fill="#2b170d" stroke="#ffd08a"/></g></g>`;
+  const pellets = list => list.map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><g class="sprout">
+    <path d="M-9 1L-5 -6L3 -7L9 -1L6 6L-3 7Z" fill="#6b3a1e" stroke="#e0913f" stroke-width="1.5"/></g></g>`).join('');
+  const tube = (d, w) => `<path class="stem" pathLength="1" d="${d}" stroke-width="${w}" style="stroke:#e0913f;stroke-linecap:butt"/>
+    <path class="stem" pathLength="1" d="${d}" stroke-width="${w - 6}" style="stroke:#743f23;stroke-linecap:butt"/>`;
+  const cup = x => shape(`M${x - 20} 210H${x + 20}C${x + 19} 226 ${x + 10} 236 ${x} 236C${x - 10} 236 ${x - 19} 226 ${x - 20} 210Z`, '#8f502d');
+
+  const pack = [
+    ['Готово дно пакета', shape('M108 290L112 312H228L232 290Z', '#16301f')],
+    ['Поднялись стенки', shape('M106 230L108 290H232L234 230Z', '#1b3a26')],
+    ['Пакет наполнился чаем', shape('M112 172L106 230H234L228 172Q170 162 112 172Z', '#1f452c')],
+    ['Вырос верх пакета', shape('M118 168L120 100H220L222 168Q170 160 118 168Z', '#1b3a26')],
+    ['Пакет запаяли', shape('M120 100V34H220V100Z', '#1f452c') + stemPath('M120 43H220M120 49H220', 1.5, 'light')],
+    ['Вакуум стянул складки', stemPath('M112 190L128 204L118 222L132 240L116 262L130 282M228 188L212 206L224 226L210 246L226 268L212 290M140 172L150 184L166 176L182 186L200 174', 2)],
+    ['Распустилась хризантема', bloom(196, 68, .85, '#b8402a', 12)],
+    ['Распустилась вторая хризантема', bloom(143, 70, .7, '#e0913f', 12)],
+    ['Проявилась надпись «габа»', hanzi(170, 104, 18, '\u4f73\u8449\u9f8d\u8336')],
+    ['Расцвёл красный пион', peony(196, 222, 1.2, '#b8402a')],
+    ['Расцвёл золотой пион', peony(146, 262, 1.05, '#c9822f')],
+    ['Вокруг пионов выросли листья', leafAt(170, 272, 12, .62) + leafAt(146, 236, -115, .5)],
+    ['Мастер поставил печать', shape('M118 180H136V200H118Z', '#b8402a') + stemPath('M123 186H131M127 186V195M123 195H131', 1.5, 'light')],
+    ['Пакет открылся, и рассыпалась габа!', '<path class="fade" d="M120 34Q170 12 220 34Q170 52 120 34Z" fill="#140b06" stroke="#ffc277" stroke-width="2"/>' + glow(170, 32, 62) +
+      pellets([[58, 314, 10], [80, 322, 60], [92, 306, 120], [250, 320, 30], [268, 308, 80], [286, 322, 150], [246, 304, 100], [120, 326, 20], [214, 326, 70], [166, 325, 130]])]
+  ];
+
+  const cat = [
+    ['Появился стол', stemPath('M26 306H314', 6)],
+    ['На столе появилась пиала', shape('M212 236H304C302 272 286 298 258 298C230 298 214 272 212 236ZM240 298H276V305H240Z', '#824727')],
+    ['В пиалу налили чай', '<ellipse class="fade" cx="258" cy="237" rx="44" ry="8" fill="#f29b40"/>'],
+    ['Кто-то пришёл на запах чая', shape('M94 303C70 250 84 186 128 162H172C190 190 184 250 192 303Z', '#5a301b')],
+    ['Это кот!', shape('M108 132C108 102 128 92 152 92C176 92 196 102 196 132C196 158 174 170 152 170C130 170 108 158 108 132Z', '#67371f')],
+    ['Кот навострил уши', shape('M112 116L110 70L142 94Z', '#743f23') + shape('M162 94L194 70L192 116Z', '#743f23')],
+    ['Кот обернулся хвостом', stemPath('M94 294C48 298 32 262 56 238', 12)],
+    ['Кот сложил лапы', shape('M126 303C124 284 148 284 150 303Z', '#8f502d') + shape('M156 303C158 284 182 284 180 303Z', '#8f502d')],
+    ['Показался нос', shape('M147 142H157L152 148Z', '#ffb98a') + stemPath('M152 148V152Q146 159 139 153M152 152Q158 159 165 153', 2, 'light')],
+    ['Выросли усы', stemPath('M130 145L98 139M130 151L100 156M174 145L206 139M174 151L204 156', 1.8, 'light')],
+    ['Проступили полоски', stemPath('M152 95V111M139 97L143 109M165 97L161 109M88 222Q104 222 114 232M86 246Q102 246 112 256M90 270Q104 270 112 278', 4)],
+    ['Коту надели бубенчик', stemPath('M122 164Q152 184 182 164', 5, 'light') + circles([[152, 181]], 8, '#ffc25e')],
+    ['Кот открыл глаза', '<g class="fade"><path class="lids" d="M122 128Q132 136 142 128M162 128Q172 136 182 128"/><g class="eyes"><ellipse cx="132" cy="128" rx="10" ry="8" fill="#ffc25e"/><ellipse cx="172" cy="128" rx="10" ry="8" fill="#ffc25e"/><ellipse cx="133" cy="128" rx="3" ry="7" fill="#170e09"/><ellipse cx="173" cy="128" rx="3" ry="7" fill="#170e09"/></g></g>'],
+    ['Кот мурлычет, а над чаем вьётся пар!', glow(258, 232, 90) + vapor(252, 222)]
+  ];
+
+  const house = [
+    ['Разлилось тихое озеро', stemPath('M16 304H120M146 316H326M50 328H190', 4, 'mist')],
+    ['В воду встали сваи', stemPath('M92 250V306M134 250V314M208 250V314M250 250V306', 7)],
+    ['Настелили помост', shape('M66 238H274V252H66Z', '#824727')],
+    ['Поднялись стены', shape('M92 156H248V238H92Z', '#4a2817')],
+    ['Поставили столбы', stemPath('M92 158V238M144 158V238M196 158V238M248 158V238', 5)],
+    ['Прорезали окна', shape('M102 178H134V216H102ZM206 178H238V216H206Z', '#1c100a') + stemPath('M118 178V216M102 197H134M222 178V216M206 197H238', 2)],
+    ['Появилась дверь', shape('M154 182H186V238H154Z', '#67371f') + stemPath('M170 182V238', 2)],
+    ['Дом накрыла крыша', shape('M50 166C84 158 104 134 118 112H222C236 134 256 158 290 166Q170 148 50 166Z', '#8f502d')],
+    ['Вырос второй ярус', shape('M136 112V86H204V112Z', '#5a301b')],
+    ['Поднялась верхняя крыша', shape('M104 92C134 84 156 66 170 42C184 66 206 84 236 92Q170 78 104 92Z', '#a5562c')],
+    ['К домику перекинули мостик', stemPath('M274 245Q306 232 336 264M274 227Q306 214 336 246M288 240V222M308 242V224M326 254V236', 3.5)],
+    ['Повесили фонарики', stemPath('M66 164V180M274 164V180', 2) + '<g class="fade"><ellipse cx="66" cy="190" rx="9" ry="11" fill="#c2452a" stroke="#ffc277"/><ellipse cx="274" cy="190" rx="9" ry="11" fill="#c2452a" stroke="#ffc277"/></g>'],
+    ['Рядом выросла сосна', stemPath('M32 302C28 264 44 238 34 204', 5) + bushes([[22, 210], [46, 206], [34, 194], [50, 228], [20, 234], [34, 220]])],
+    ['В окнах зажёгся свет, и пошёл снег!', '<path class="fade" d="M102 178H134V216H102ZM206 178H238V216H206Z" fill="#ffd27a"/>' + stemPath('M118 178V216M102 197H134M222 178V216M206 197H238', 2) +
+      glow(118, 197, 62) + glow(222, 197, 62) + [[30, 60], [78, 40], [120, 20], [205, 30], [250, 55], [300, 25], [55, 110], [285, 100], [318, 80]].map(([x, y], i) =>
+        `<circle class="flake" cx="${x}" cy="${y}" r="${2 + i % 3 * .6}" style="animation-delay:${-i * .7}s"/>`).join('')]
+  ];
+
+  const toad = [
+    ['Появилась подставка', shape('M44 292A126 24 0 1 0 296 292A126 24 0 1 0 44 292Z', '#38200f')],
+    ['На ней кто-то сидит', shape('M84 280C66 220 100 160 170 160C240 160 274 220 256 280C230 300 110 300 84 280Z', '#5a301b')],
+    ['Показались задние лапы', shape('M92 286C46 286 42 236 82 222C100 240 106 264 92 286Z', '#67371f') + shape('M248 286C294 286 298 236 258 222C240 240 234 264 248 286Z', '#67371f')],
+    ['Показались передние лапы', shape('M114 298C110 270 122 252 138 252C150 268 150 286 144 298Z', '#743f23') + shape('M226 298C230 270 218 252 202 252C190 268 190 286 196 298Z', '#743f23')],
+    ['Поднялась голова', shape('M100 188C96 148 130 122 170 122C210 122 244 148 240 188C226 218 114 218 100 188Z', '#743f23')],
+    ['Это чайная жаба!', shape('M112 144A20 20 0 1 1 150 128Q130 130 112 144Z', '#824727') + shape('M228 144A20 20 0 1 0 190 128Q210 130 228 144Z', '#824727')],
+    ['Жаба открыла глаза', circles([[129, 124], [211, 124]], 9, '#ffc25e') + circles([[129, 124], [211, 124]], 4, '#170e09')],
+    ['Жаба улыбнулась', stemPath('M110 182Q170 214 230 182', 4, 'light')],
+    ['Спину покрыли бугорки', circles([[150, 142], [170, 136], [190, 142], [160, 156], [181, 157], [92, 246], [248, 246], [100, 226], [240, 226]], 5, '#d9803a')],
+    ['Заблестело брюшко', stemPath('M140 232Q170 242 200 232M146 250Q170 258 194 250M152 267Q170 273 188 267', 2.5, 'light')],
+    ['Жаба нашла монетку', coin(170, 206, 19)],
+    ['Слева зазвенели монеты', coin(48, 304, 16) + coin(78, 314, 17) + coin(56, 280, 13)],
+    ['Справа зазвенели монеты', coin(292, 304, 16) + coin(262, 314, 17) + coin(284, 280, 13)],
+    ['Жаба принесла удачу!', glow(170, 206, 125) + coin(170, 316, 18) + '<g class="fade"><path class="glow" fill="#ffe2b0" d="M60 150l4 12l12 4l-12 4l-4 12l-4 -12l-12 -4l12 -4zM282 130l4 12l12 4l-12 4l-4 12l-4 -12l-12 -4l12 -4zM170 62l5 15l15 5l-15 5l-5 15l-5 -15l-15 -5l15 -5z"/></g>']
+  ];
+
+  const ring = r => `M${170 - r} 175A${r} ${r} 0 1 1 ${170 + r} 175A${r} ${r} 0 1 1 ${170 - r} 175Z`;
+  const puer = (() => {
+    const disc = r => `M${170 - r} 148A${r} ${r} 0 1 1 ${170 + r} 148A${r} ${r} 0 1 1 ${170 - r} 148Z`;
+    const print = html => `<g clip-path="url(#cakeClip)"><g class="fade">${html}</g></g>`;
+    const ink = (d, w) => `<path class="stem" pathLength="1" d="${d}" stroke-width="${w}" style="stroke:#1a1210"/>`;
+    const sign = (x, y, size, color, s) => `<text class="hanzi" x="${x}" y="${y}" font-size="${size}" style="fill:${color}">${s}</text>`;
+    const tuft = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="sprout">
+      <path fill="#17231a" d="M-32 5C-28 -6 -17 -8 -11 -6C-5 -15 10 -13 15 -6C25 -8 34 0 32 6C15 10 -15 10 -32 5Z"/></g></g>`;
+    return [
+      ['Появилась перекладина подставки', shape('M84 262H256V282H84Z', '#4a2817')],
+      ['Лёг первый слой листьев', shape(disc(114), '#2f1a10') + leafAt(90, 103, 20, .9) + leafAt(180, 73, 35, .9) + leafAt(120, 203, -10, .9)],
+      ['Лёг второй слой листьев', leafAt(200, 183, -40, .9) + leafAt(80, 158, 10, .85) + leafAt(150, 63, 100, .8) + leafAt(170, 153, 20, .95)],
+      ['Блин спрессовали', stemPath(disc(104) + disc(60), 2)],
+      ['Блин завернули в бумагу', shape(disc(116), '#e9dcc4')],
+      ['На бумаге проступило небо', print('<rect x="54" y="32" width="232" height="232" fill="url(#cakeSky)"/>')],
+      ['Над горами разгорелся закат', print('<ellipse cx="130" cy="146" rx="150" ry="25" fill="#f08a3c" opacity=".75"/><ellipse cx="125" cy="146" rx="115" ry="13" fill="#ffd766" opacity=".9"/>')],
+      ['Вдали проступили горы', print('<path fill="#5d5488" d="M54 156C90 150 120 158 160 153S240 146 286 154V264H54Z"/><path fill="#776b9f" opacity=".6" d="M54 172C110 160 150 180 200 168S260 166 286 172V190H54Z"/>')],
+      ['Поднялись ближние скалы', print('<path fill="#2a2036" d="M54 214L78 206L100 214L140 218L150 190L160 182L172 190L178 212L188 188L200 184L212 196L224 210L236 194L256 190L272 200L286 196V264H54Z"/>')],
+      ['На скале выросла сосна', `<g clip-path="url(#cakeClip)">${ink('M82 250C76 214 78 176 82 150C84 124 90 104 106 88', 6)}${ink('M80 176C104 178 130 186 152 196M80 142C100 132 118 134 138 140M92 108C104 98 116 94 126 96', 3.5)}${tuft(108, 84, 1)}${tuft(126, 134, 1.05)}${tuft(142, 193, 1)}${tuft(76, 198, .7)}${tuft(82, 118, .7)}</g>`],
+      ['Проявилась надпись «пуэр»', `<g class="fade">${sign(208, 101, 46, '#1d1412', '\u666e')}${sign(234, 150, 46, '#1d1412', '\u6d31')}</g>`],
+      ['Мастер поставил печать', `<g class="fade"><path d="M192 118H210V159H192Z" fill="#b8322a"/>${sign(201, 135, 14, '#fff4e8', '\u997c')}${sign(201, 153, 14, '#fff4e8', '\u8336')}${sign(170, 241, 11, '#e9dcc4', '\u666e\u6d31\u8336 357\u514b')}</g>`],
+      ['Встали резные ножки', shape('M80 216C88 212 98 214 100 222C102 234 112 240 112 254C112 264 104 270 108 288H78C74 274 86 268 82 252C78 240 74 226 80 216Z', '#8f502d') +
+        shape('M260 216C252 212 242 214 240 222C238 234 228 240 228 254C228 264 236 270 232 288H262C266 274 254 268 258 252C262 240 266 226 260 216Z', '#8f502d') +
+        stemPath('M88 222C90 238 98 246 97 258C96 268 91 274 92 284M252 222C250 238 242 246 243 258C244 268 249 274 248 284', 1.5, 'light')],
+      ['Блин пуэра занял своё место!', glow(170, 148, 172), 'back']
+    ];
+  })();
+
+  const crane = [
+    ['Разлилась тихая вода', stemPath('M20 304H140M168 314H320M60 326H220', 4, 'mist')],
+    ['Слева вырос камыш', stemPath('M38 312C44 262 34 224 46 182M58 312C56 276 68 246 64 214', 3) + '<g class="fade" fill="#a5562c"><ellipse cx="47" cy="172" rx="5" ry="15"/><ellipse cx="63" cy="204" rx="5" ry="14"/></g>'],
+    ['Справа вырос камыш', stemPath('M296 318C290 272 304 236 294 196M278 318C280 286 268 262 274 236', 3) + '<g class="fade" fill="#a5562c"><ellipse cx="293" cy="186" rx="5" ry="15"/><ellipse cx="275" cy="226" rx="5" ry="14"/></g>'],
+    ['Кто-то ступил в воду', stemPath('M160 200V304M160 304L146 309M160 304L177 309M180 200L188 250L164 262', 4)],
+    ['Это журавль!', shape('M110 190C130 158 182 154 216 176C202 208 150 218 110 190Z', '#d9c0a0')],
+    ['Появился тёмный хвост', shape('M120 188C98 190 80 206 72 226C98 224 122 214 138 202Z', '#24140c')],
+    ['Журавль сложил крыло', shape('M122 187C146 166 186 166 202 180C182 200 146 204 122 187Z', '#b8936a')],
+    ['Вытянулась шея', stemPath('M206 180C242 168 212 134 232 106', 10, 'light')],
+    ['Поднялась голова', shape('M222 103A11 10 0 1 1 244 103A11 10 0 1 1 222 103Z', '#e8d3b8')],
+    ['Показался клюв', shape('M243 99L278 108L242 109Z', '#c8743f')],
+    ['На голове зажглась красная шапочка', shape('M223 98Q233 84 243 98Q233 94 223 98Z', '#c2452a')],
+    ['Журавль открыл глаза', circles([[236, 102]], 2.5, '#170e09') + stemPath('M136 188Q158 178 184 182M146 194Q164 188 186 188', 2)],
+    ['Взошла луна', circles([[104, 92]], 54, '#f3cf96') + circles([[88, 80], [118, 106]], 8, '#dcae70') + circles([[116, 74]], 5, '#dcae70'), 'back'],
+    ['Журавль взмахнул крыльями!', glow(104, 92, 120) + '<g class="fade"><g class="flap"><path d="M186 172C200 130 194 80 172 42C148 84 146 140 158 178Z" fill="#b8936a" stroke="#ffd9a0" stroke-width="2"/><path d="M176 176C162 120 122 82 66 68C70 112 102 162 146 188Z" fill="#e8d3b8" stroke="#ffd9a0" stroke-width="2"/><path d="M150 176C132 142 108 112 78 82M162 172C148 140 128 112 102 88M172 160C176 126 176 92 172 62" fill="none" stroke="#a5703f" stroke-width="2"/></g></g>']
+  ];
+
+  const table = [
+    ['Положили доску', shape('M30 236H310V252H30Z', '#824727')],
+    ['Появился поддон для воды', shape('M40 252H300V284H40Z', '#5a301b')],
+    ['Столик встал на ножки', shape('M56 284H86V298H56ZM254 284H284V298H254Z', '#743f23')],
+    ['Вырезали узор', stemPath('M60 268H92L100 260H132L140 268H200L208 260H240L248 268H280', 2.5, 'light')],
+    ['На столике появилась гайвань', shape('M62 188H118C116 212 106 228 90 228C74 228 64 212 62 188Z', '#a5562c') + shape('M58 228H122L112 236H68Z', '#8f502d')],
+    ['Гайвань накрыли крышкой', shape('M66 188Q90 164 114 188Z', '#b5613c') + circles([[90, 172]], 5, '#ffc25e')],
+    ['На гайвани проявился лист', leafAt(76, 214, -22, .42)],
+    ['Поставили первую пиалу', cup(180)],
+    ['Поставили вторую пиалу', cup(230)],
+    ['Поставили третью пиалу', cup(280)],
+    ['Приготовили инструменты', stemPath('M136 210L130 164M141 210V158M146 210L153 166', 3) + shape('M130 208H151V236H130Z', '#67371f')],
+    ['Над столиком расцвела ветка', '<g class="twig">' + stemPath('M14 50C56 60 84 92 134 86M62 68C76 54 88 48 104 46', 4) + flowerAt(62, 70, .7) + flowerAt(134, 86, .85) + flowerAt(104, 46, .65) + '</g>'],
+    ['Чахай наклонился над пиалой', `<g class="pour"><g transform="translate(236 140) rotate(-35)">${stemPath('M27 -14C54 -16 52 18 26 16', 6)}${shape('M-26 -28L-40 -34L-28 -12C-34 14 -20 28 0 28C22 28 32 12 26 -28Z', '#a5562c')}</g></g>`],
+    ['Чай льётся, церемония началась!', '<path class="stem stream" pathLength="1" d="M184 136C180 152 180 186 180 211" stroke-width="6" style="stroke:#ffb04a"/><g class="fade" fill="#f29b40"><ellipse cx="180" cy="211" rx="18" ry="4"/><ellipse cx="230" cy="211" rx="18" ry="4"/><ellipse cx="280" cy="211" rx="18" ry="4"/></g>' + glow(210, 205, 95) + vapor(274, 200)]
+  ];
+
+  const dragon = (() => {
+    // Тело строится по одной плавной линии, поэтому идёт без стыков и ровно сужается к хвосту
+    const path = [[96, 84], [130, 82], [150, 110], [132, 150], [104, 186], [106, 226], [142, 248], [178, 226],
+      [188, 178], [204, 130], [244, 104], [286, 118], [306, 160], [298, 208], [266, 244], [226, 260]];
+    const body = [], END_AT = 150;
+    for (let i = 0; i <= END_AT; i++) {
+      const s = Math.min(14, Math.floor(i / 10)), t = i / 10 - s;
+      const [a, b, c, d] = [Math.max(0, s - 1), s, s + 1, Math.min(15, s + 2)].map(n => path[n]);
+      body.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t +
+        (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
+    }
+    const at = (i, k) => {
+      const a = body[Math.max(0, i - 1)], b = body[Math.min(END_AT, i + 1)], t = i / END_AT;
+      const size = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const w = k * (t < .15 ? 13 + 40 * t : t < .5 ? 19 : 19 - 15.5 * Math.pow((t - .5) * 2, 1.1));
+      return `${(body[i][0] + (b[1] - a[1]) / size * w).toFixed(1)} ${(body[i][1] - (b[0] - a[0]) / size * w).toFixed(1)}`;
+    };
+    const side = (a, b, k) => Array.from({ length: b - a + 1 }, (_, i) => at(a + i, k));
+    const band = (a, b, k1, k2, fill) =>
+      `<path class="fade" fill="${fill}" d="M${side(a, b, k1).join('L')}L${side(a, b, k2).reverse().join('L')}Z"/>`;
+    const piece = (a, b) => band(a, b, 1, -1, '#743f23') +
+      stemPath(`M${side(a, b, 1).join('L')}M${side(a, b, -1).join('L')}`, 2.5);
+    const every = (a, b, step, fn) => {
+      let d = '';
+      for (let i = a; i <= b; i += step) d += fn(i);
+      return d;
+    };
+    const cloud = (x, y) => `<g transform="translate(${x} ${y})"><g class="cloud">
+      ${stemPath('M6 30C-10 28 -8 8 8 10C10 -8 28 -10 34 2C46 -8 64 2 58 14C74 14 74 30 60 30H6', 4, 'mist')}</g></g>`;
+    const limb = d => `<path class="stem" pathLength="1" d="${d}" stroke-width="15" style="stroke:#e0913f"/>
+      <path class="stem" pathLength="1" d="${d}" stroke-width="10" style="stroke:#824727"/>`;
+    const paw = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})"><g class="sprout">
+      <g fill="#a5562c" stroke="#ffc277" stroke-width="1.5"><ellipse cx="6" cy="-7" rx="6" ry="4"/><ellipse cx="6" cy="7" rx="6" ry="4"/><ellipse cx="9" rx="7" ry="4.5"/></g>
+      <path d="M12 -8L17 -9M16 0H21M12 8L17 9" stroke="#ffe9cc" stroke-width="2.5" stroke-linecap="round"/></g></g>`;
+    return [
+      ['Собрались облака', cloud(14, 288) + cloud(262, 288)],
+      ['Наверху проплыло облако', cloud(200, 36)],
+      ['Из облаков показался хвост', piece(109, 150)],
+      ['Изогнулась спина', piece(74, 110)],
+      ['Тело опустилось кольцом', piece(37, 75)],
+      ['Вытянулась длинная шея', piece(0, 38)],
+      ['На хвосте распушилась кисть', shape('M230 256C212 254 196 262 184 276C176 286 164 290 152 288C164 298 182 298 194 292C190 300 180 308 170 310C190 314 210 306 220 292C220 300 216 308 210 314C228 308 238 286 232 264Z', '#e0913f')],
+      ['Проступило светлое брюшко', band(2, 147, -.94, -.3, '#d9a066') +
+        `<path class="stem" pathLength="1" stroke-width="1.5" style="stroke:#8a4b2a" d="${every(4, 144, 4, i => `M${at(i, -.92)}L${at(i, -.3)}`)}"/>`],
+      ['Заблестела чешуя', stemPath(every(6, 140, 5, i => `M${at(i, .75)}Q${at(i + 3, .45)} ${at(i, .1)}`), 1.8, 'light')],
+      ['Вдоль спины вырос гребень', `<path class="fade" fill="#e0913f" stroke="#ffc277" stroke-linejoin="round" d="${every(14, 140, 5, i =>
+        `M${at(i - 2, 1)}Q${at(i, 1.3)} ${at(i + 3, 1.55)}Q${at(i + 2, 1.2)} ${at(i + 2, 1)}Z`)}"/>`],
+      ['Появились мягкие лапы', limb('M102 200C84 198 74 210 62 218') + paw(58, 221, 150) + limb('M126 242C116 256 118 268 114 280') + paw(113, 284, 100) +
+        limb('M250 112C262 124 254 136 256 146') + paw(256, 150, 85) + limb('M296 206C284 198 274 210 264 206') + paw(260, 206, 178)],
+      ['Выросли рога и пышная грива', stemPath('M88 62C96 44 112 32 132 28M102 44L98 28M78 60C82 42 94 28 110 20M90 36L84 24', 5, 'light') +
+        shape('M92 56C104 44 122 40 138 44C130 48 126 52 124 58C136 54 150 58 158 66C148 66 140 68 136 74C146 76 154 84 156 92C144 86 134 88 128 92C130 100 130 108 124 116C120 106 112 104 100 106Z', '#e0913f')],
+      ['Показалась добрая мордочка', shape('M54 102C52 116 58 126 70 128C66 120 70 114 78 106Z', '#e0913f') +
+        shape('M104 70C98 58 78 54 64 64C52 66 36 70 28 80C22 88 26 98 36 100C50 104 62 108 78 108C96 108 108 98 108 86C108 80 106 74 104 70Z', '#8f502d') +
+        shape('M94 72C106 64 120 66 128 74C118 78 110 86 98 86Z', '#a5562c') +
+        '<g class="fade"><ellipse cx="34" cy="80" rx="8" ry="6" fill="#c8743f"/><circle cx="31" cy="80" r="2" fill="#2b170d"/><circle cx="85" cy="95" r="6" fill="#ff9d6a" opacity=".55"/></g>' +
+        stemPath('M35 93Q54 105 71 97Q77 94 78 89M62 80Q70 86 78 80M61 66Q70 60 80 66', 2.3, 'light') +
+        stemPath('M32 90C18 98 12 114 20 128C26 138 20 150 12 154M40 98C34 112 42 126 36 142C33 150 36 158 42 162', 2.3, 'light')],
+      ['Добрый дракон проснулся!', '<g class="fade"><ellipse cx="70" cy="78" rx="8.5" ry="9.5" fill="#fff4e8"/><circle cx="68" cy="79" r="5.5" fill="#2b170d"/><circle cx="66" cy="76" r="2" fill="#fff"/></g>' +
+        circles([[28, 238]], 12, '#ffe2b0') + glow(28, 238, 46)]
+    ];
+  })();
+
+  return { pack, cat, house, toad, puer, crane, table, dragon };
+})();
+
 const PICTURES = [
   { name: 'Чайная ветка', hint: 'Каждый день с чаем ветка подрастает', steps: BRANCH },
-  { name: 'Глиняный чайник', hint: 'Каждый день с чаем чайник обретает форму', steps: TEAPOT },
-  { name: 'Горы Алишань', hint: 'Каждый день с чаем горы выходят из тумана', steps: MOUNTAINS },
+  { name: 'Упаковка габы', hint: 'Каждый день с чаем упаковка расцветает', steps: NEW_ART.pack },
   { name: 'Ночной фонарь', hint: 'Каждый день с чаем фонарь ближе к свету', steps: LANTERN },
-  { name: 'Карп в пруду', hint: 'Каждый день с чаем пруд оживает', steps: CARP }
+  { name: 'Горы Алишань', hint: 'Каждый день с чаем горы выходят из тумана', steps: MOUNTAINS },
+  { name: 'Кот у чашки', hint: 'Каждый день с чаем кот ближе к чашке', steps: NEW_ART.cat },
+  { name: 'Глиняный чайник', hint: 'Каждый день с чаем чайник обретает форму', steps: TEAPOT },
+  { name: 'Карп в пруду', hint: 'Каждый день с чаем пруд оживает', steps: CARP },
+  { name: 'Чайный домик', hint: 'Каждый день с чаем домик становится уютнее', steps: NEW_ART.house },
+  { name: 'Чайная жаба', hint: 'Каждый день с чаем жаба приносит удачу', steps: NEW_ART.toad },
+  { name: 'Блин пуэра', hint: 'Каждый день с чаем блин обретает вид', steps: NEW_ART.puer },
+  { name: 'Журавль под луной', hint: 'Каждый день с чаем журавль готовится к полёту', steps: NEW_ART.crane },
+  { name: 'Чайный столик', hint: 'Каждый день с чаем столик готовится к церемонии', steps: NEW_ART.table },
+  { name: 'Дракон в облаках', hint: 'Каждый день с чаем дракон просыпается', steps: NEW_ART.dragon }
 ];
 const LAST = PICTURES.length - 1;
 let pictureAt = null; // null – показать текущую картину
@@ -1353,7 +1614,7 @@ function pictureArt(k, n, fresh) {
   const layer = name => open.filter(x => x.layer === name).map(x => x.html).join('');
   const rest = steps.slice(n, STEPS - 1);
   const ghost = [...rest.filter(s => s[2] === 'back'), ...rest.filter(s => s[2] !== 'back')].map(s => s[1]).join('');
-  return `<svg class="art ${k ? 'still' : ''} ${locked ? 'locked' : ''}" viewBox="0 0 340 340" aria-hidden="true">
+  return `<svg class="art ${k ? 'still' : ''} ${locked ? 'locked' : ''} ${n === STEPS ? 'done' : ''}" viewBox="0 0 340 340" aria-hidden="true">
     <g class="ghost">${ghost}</g>${layer('back')}${layer(undefined)}
     <g class="${n === STEPS ? 'swim' : ''}">${layer('fish')}</g>${locked ? LOCK : ''}</svg>`;
 }
