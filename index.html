@@ -100,6 +100,23 @@ nav>div{max-width:448px;margin:auto}
 #pick p,#pick h2,#pick .btns{animation:appear .5s .35s backwards}
 @keyframes dim{from{background:rgba(10,5,3,0)}}
 @keyframes appear{from{opacity:0}}
+.awards{display:block;width:100%;text-align:left}
+.medal{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 8px;border-radius:50%;
+ font-size:31px;line-height:1;border:3px solid #ffcf8a;
+ background:radial-gradient(circle at 35% 28%,#ffd08a,#d9803a 45%,#7d3b1e);
+ box-shadow:0 0 20px rgba(240,140,50,.45),inset 0 0 10px rgba(60,20,5,.5)}
+.medal.off{filter:grayscale(.85) brightness(.45);box-shadow:none}
+.medals{display:flex;gap:8px;margin:12px 0}
+.medals .medal{width:46px;height:46px;margin:0;font-size:20px;border-width:2px}
+.awardgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 8px;margin-top:18px;
+ text-align:center;font-size:12px;line-height:1.3}
+.awardgrid b{display:block;font-size:13px}
+#award{position:fixed;inset:0;z-index:15;display:flex;padding:20px;text-align:center;
+ background:rgba(10,5,3,.94);animation:dim .4s}
+#award>div{width:100%;max-width:340px;margin:auto}
+#award .medal{width:170px;height:170px;margin:22px auto;font-size:76px;border-width:5px;
+ box-shadow:0 0 70px rgba(240,140,50,.65),inset 0 0 22px rgba(60,20,5,.5);animation:medal .8s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes medal{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
 </style>
 </head>
 <body>
@@ -218,7 +235,7 @@ function drinkView() {
 }
 
 function diaryView() {
-  return `<h1>Дневник</h1>${logs.slice(0, 100).map(l => `<div class="card">
+  return `<h1>Дневник</h1>${awardsCard()}${logs.slice(0, 100).map(l => `<div class="card">
     <div class="row"><b>${esc(teaOf(l.tea)?.name || 'Чай')}</b><button data-act="dellog" data-id="${l.id}" aria-label="Удалить">×</button></div>
     <p class="muted">${ru(l.day)} · ${fmt(l.grams)} г · проливов: ${l.pours}</p>
     <p class="grams">Оценка ${l.rating} из 5</p>
@@ -354,7 +371,7 @@ const actions = {
     const t = teaOf(d.id), n = num($('#fAmount').value);
     if (!(n > 0)) return toast('Укажите, сколько граммов докупили');
     const total = left(t) + n;
-    await saveTea(t, { stock: total + drunk(t.id), cap: total });
+    await saveTea(t, { stock: total + drunk(t.id), cap: total, ...(!left(t) && logsOf(t.id).length ? { revived: t.revived || iso() } : {}) });
     render(); teaSheet(t);
   },
   async fix(d) {
@@ -636,6 +653,116 @@ function museumView() {
       <div class="muted">Чаепитий: ${own.length} · выпито ${fmt(drunk(t.id))} г</div>`
       : '<div class="muted">Записей о чаепитиях нет</div>'}</div></button>`;
   }).join('')}`;
+}
+
+// ---------- Достижения ----------
+const most = list => Math.max(0, ...list);
+const uniq = list => new Set(list).size;
+
+function streak(list) {
+  const days = [...new Set(list.map(l => l.day))].sort();
+  let best = 0, now = 0;
+  days.forEach((day, i) => {
+    now = i && new Date(day) - new Date(days[i - 1]) === 864e5 ? now + 1 : 1;
+    best = Math.max(best, now);
+  });
+  return best;
+}
+
+function mostOneTea(list) {
+  const n = {};
+  list.forEach(l => { n[l.tea] = (n[l.tea] || 0) + 1; });
+  return most(Object.values(n));
+}
+
+const emptyDays = () => teas.map(t =>
+  t.revived || (!left(t) && logsOf(t.id)[0]?.day)).filter(Boolean).sort();
+const revivedDays = () => teas.map(t => t.revived).filter(Boolean).sort();
+
+const AWARDS = [
+  { id: 'first', icon: '\u{1F375}', name: 'Первая пиала', text: 'Записать первое чаепитие', goal: 1, value: l => l.length },
+  { id: 'empty', icon: '\u{1F3FA}', name: 'Пустая банка', text: 'Допить чай до конца', goal: 1, days: emptyDays },
+  { id: 'film', icon: '\u{1F3AC}', name: 'Киновечер', text: '10 чаепитий с фильмом или сериалом', goal: 10, value: l => l.filter(x => x.film).length },
+  { id: 'five', icon: '\u{2B50}', name: 'Та самая', text: 'Поставить чаю 5 из 5', goal: 1, value: l => l.filter(x => x.rating === 5).length },
+  { id: 'week', icon: '\u{1F525}', name: 'Неделя с чаем', text: 'Записи 7 дней подряд', goal: 7, value: streak },
+  { id: 'leaf', icon: '\u{1F343}', name: 'Стойкий лист', text: 'Чай выдержал 12 проливов', goal: 12, value: l => most(l.map(x => x.pours)) },
+  { id: 'taste', icon: '\u{1F3A8}', name: 'Тонкий вкус', text: 'Отметить 12 разных вкусов', goal: 12, value: l => uniq(l.flatMap(x => x.flavors)) },
+  { id: 'friend', icon: '\u{1F91D}', name: 'Верный друг', text: '20 чаепитий с одним чаем', goal: 20, value: mostOneTea },
+  { id: 'gaba', icon: '\u{1F393}', name: 'Знаток габы', text: 'Попробовать 10 разных габ', goal: 10,
+    value: l => uniq(l.map(x => teaOf(x.tea)).filter(t => t?.kind === 'Габа').map(t => t.name.trim().toLowerCase())) },
+  { id: 'kilo', icon: '\u{1F3C6}', name: 'Первый килограмм', text: 'Выпить 1000 г чая', goal: 1000, unit: ' г',
+    value: l => Math.round(l.reduce((s, x) => s + x.grams, 0) * 10) / 10 },
+  { id: 'critic', icon: '\u{1F9D0}', name: 'Честный критик', text: 'Поставить чаю 1 или 2', goal: 1, value: l => l.filter(x => x.rating <= 2).length },
+  { id: 'again', icon: '\u{1F331}', name: 'Второе дыхание', text: 'Докупить чай из музея', goal: 1, days: revivedDays }
+];
+
+// Считает прогресс и находит день, когда медаль открылась
+function awardState() {
+  const all = [...logs].reverse();
+  return AWARDS.map(a => {
+    if (a.days) {
+      const days = a.days();
+      return { ...a, now: Math.min(1, days.length), open: days.length > 0, day: days[0] };
+    }
+    const now = a.value(all), open = now >= a.goal;
+    let day = '';
+    if (open) {
+      let lo = 1, hi = all.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (a.value(all.slice(0, mid)) >= a.goal) hi = mid; else lo = mid + 1;
+      }
+      day = all[lo - 1].day;
+    }
+    return { ...a, now, open, day };
+  });
+}
+
+const medal = a => `<div class="medal ${a.open ? '' : 'off'}"><span>${a.icon}</span></div>`;
+const progress = a => `${fmt(a.now)} из ${fmt(a.goal)}${a.unit || ''}`;
+
+function awardsCard() {
+  const list = awardState();
+  const open = list.filter(a => a.open).sort((a, b) => b.day.localeCompare(a.day));
+  const next = list.filter(a => !a.open).sort((a, b) => b.now / b.goal - a.now / a.goal)[0];
+  return `<button class="card awards" data-act="awards">
+    <div class="row"><b>Достижения</b><span class="grams">${open.length} из ${list.length}</span></div>
+    <div class="medals">${(open.length ? open : list).slice(0, 5).map(medal).join('')}</div>
+    <div class="muted">${next ? `Ближе всего: ${next.name}, ${progress(next)}` : 'Вся коллекция собрана!'}</div></button>`;
+}
+
+actions.awards = () => {
+  const list = awardState();
+  openSheet(`<div class="row"><h2 style="margin:0">Достижения</h2><b class="grams">${list.filter(a => a.open).length} из ${list.length}</b></div>
+    <div class="awardgrid">${list.map(a => `<div>${medal(a)}<b>${a.name}</b>
+      <div class="muted">${a.text}</div><div class="grams">${a.open ? ru(a.day) : progress(a)}</div></div>`).join('')}</div>
+    <button style="width:100%;margin-top:22px" data-act="closeawards">Закрыть</button>`);
+  $('#sheetBody').scrollTop = 0;
+};
+actions.closeawards = closeSheet;
+
+const awardQueue = [];
+function nextAward() {
+  $('#award')?.remove();
+  const a = awardQueue.shift();
+  if (!a) return;
+  const box = document.createElement('div');
+  box.id = 'award';
+  box.innerHTML = `<div><p class="muted">Новое достижение</p>${medal(a)}<h2>${a.name}</h2>
+    <p class="muted">${a.text}</p><button class="main" style="margin-top:16px" data-act="nextaward">${awardQueue.length ? 'Дальше' : 'Отлично!'}</button></div>`;
+  document.body.append(box);
+  buzz('heavy');
+}
+actions.nextaward = nextAward;
+
+for (const name of ['save', 'buy', 'fix']) {
+  const base = actions[name];
+  actions[name] = async (d, el) => {
+    const before = awardState().filter(a => a.open).map(a => a.id);
+    await base(d, el);
+    const fresh = awardState().filter(a => a.open && !before.includes(a.id));
+    if (fresh.length) { awardQueue.push(...fresh); nextAward(); }
+  };
 }
 
 // ---------- Запуск ----------
