@@ -208,7 +208,7 @@ function diaryView() {
     <p class="grams">Оценка ${l.rating} из 5</p>
     ${l.flavors.length ? `<p>${l.flavors.map(i => FLAVORS[i]).join(', ')}</p>` : ''}
     ${l.film ? `<p>Смотрел: ${esc(l.film)}</p>` : ''}</div>`).join('')
-    || '<div class="card">Записей пока нет. Нажмите «Выпил» на полке.</div>'}`;
+    || '<div class="card">Записей пока нет. Нажмите на банку и выберите «Выпил этот чай».</div>'}`;
 }
 
 function tasteView() {
@@ -244,7 +244,7 @@ function render() {
   $('#app').innerHTML = { shelf: shelfView, drink: drinkView, diary: diaryView, taste: tasteView }[tab]();
   const canDrink = teas.some(t => !t.hidden && left(t) > 0);
   const top = tab === 'drink' ? '<button class="main" data-act="save">Сохранить</button>'
-    : tab === 'shelf' && canDrink ? '<button class="main" data-act="drink">Выпил</button>' : '';
+    : '';
   $('#nav').innerHTML = `<div>${top}<div class="tabs">${[['shelf', 'Полка'], ['diary', 'Дневник'], ['taste', 'Вкус']]
     .map(([k, n]) => `<button class="${k === tab ? 'on-chip' : ''}" data-act="tab" data-id="${k}">${n}</button>`).join('')}</div></div>`;
   if (tab === 'shelf') setTimeout(() => document.querySelectorAll('[data-leaf]').forEach(el => {
