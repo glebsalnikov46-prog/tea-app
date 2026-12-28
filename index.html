@@ -313,6 +313,20 @@ nav>div{max-width:448px;margin:auto}
 .mindanswer{padding-left:12px;border-left:3px solid var(--amber);text-align:left;white-space:pre-line;overflow-wrap:anywhere}
 .mindcard button{margin-top:8px}
 @media(prefers-reduced-motion:reduce){.mindcup *,#mind .after{transition:none!important}}
+.cake .leaf,.cake .glass{display:none}
+.puer{position:absolute;left:-22%;bottom:0;width:144%;aspect-ratio:764/734}
+.podium .puer{left:-5%;width:110%} #zoom .puer{left:-9%;width:118%}
+.puer i{position:absolute}
+.puer .stand{inset:0;transform:scaleX(.84);background:url(stand.png) center/100% 100% no-repeat}
+.puer .hooks{clip-path:polygon(0 62%,14.4% 62%,14.4% 100%,85.7% 100%,85.7% 62%,100% 62%,100% 100%,0 100%)}
+.puer .disc,.puer .crumb{left:6.8%;top:.3%;width:86.4%;aspect-ratio:1;transition:clip-path 1.4s cubic-bezier(.3,.8,.3,1)}
+.puer .disc{background:radial-gradient(circle at 38% 30%,#7a4a2c,#43261a 55%,#22120b) center/cover}
+.puer .crumb{background:repeating-linear-gradient(28deg,rgba(255,190,120,.2) 0 1px,transparent 1px 4px),
+ repeating-linear-gradient(-40deg,rgba(0,0,0,.35) 0 2px,transparent 2px 5px),#4a2818}
+.puer.shen .disc{background:radial-gradient(circle at 38% 30%,#8d8450,#575031 55%,#2b2817) center/cover}
+.puer.shen .crumb{background-color:#5e5831}
+@media(prefers-reduced-motion:reduce){.puer i{transition:none!important}}
+.raw .jar:not(.cake){filter:none!important}
 </style>
 </head>
 <body>
@@ -566,7 +580,7 @@ const actions = {
     await db.set('log_' + log.id, log);
     logs.push(log); sortLogs();
     if (inTg) try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
-    tab = 'shelf'; render(); scrollTo(0, 0); toast(left(teaOf(log.tea)) ? 'Записал. Приятного вечера!' : 'Банка опустела и переехала в музей');
+    tab = 'shelf'; render(); scrollTo(0, 0); toast(left(teaOf(log.tea)) ? 'Записал. Приятного вечера!' : 'Чай закончился и переехал в музей');
   },
   async again(d) { const t = teaOf(d.id); await saveTea(t, { again: t.again === +d.n ? null : +d.n }); teaSheet(t); },
   async buy(d) {
@@ -717,7 +731,7 @@ teaSheet = t => {
   loadKind(t.kind).then(() => {
     const list = Object.entries(leaves[t.kind] || {}), now = leafSrc(t);
     if (list.length < 2) return;
-    box.innerHTML = `<p class="muted">Вид чая в банке</p><div class="leaves">${list.map(([n, src]) =>
+    box.innerHTML = `<p class="muted">${CAKES[t.kind] ? 'Вид блина' : 'Вид чая в банке'}</p><div class="leaves">${list.map(([n, src]) =>
       `<button class="${src === now ? 'sel' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
         style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`;
   });
@@ -1519,7 +1533,8 @@ const NEW_ART = (() => {
       .art.done .shade{animation:packshade ${TURN}s linear infinite;animation-delay:var(--t)}
       @keyframes packspin{${frames}}
       @keyframes packshade{0%,100%{opacity:0}25%,75%{opacity:.55}}
-    </style>`);
+    .raw .jar:not(.cake){filter:none!important}
+</style>`);
 
     const TOP = 'M-58 20H58V176H-58Z', TOPSIDE = 'M-6 20H6V176H-6Z';
     const BRICK = 'M-66 166L-52 161L-38 165L-20 160L-4 164L14 160L30 165L46 161L66 166V300L48 305L26 301L4 306L-18 302L-40 306L-66 300Z';
@@ -2167,6 +2182,77 @@ actions.mindkeep = async d => {
   minds[d.day].a = $('#fMindEdit').value.trim();
   await saveMinds(d.day);
   daySheet(d.day);
+};
+
+// ---------- Блины пуэра на подставке ----------
+const CAKES = { 'Шу Пуэр': 'shu', 'Шэн Пуэр': 'shen' };
+const CAKE_JAG = [0, .05, -.03, .07, .01, -.05, .04, -.02, .06, -.04, .03, -.06, .02, .05, 0];
+const CAKE = 357; // граммов в целом блине
+const cakeShown = {};
+
+// Форма остатка: p – какая доля блина осталась, rim – тёмная полоса на сломе
+function cakeCut(p, rim) {
+  const gone = 1 - Math.max(.06, Math.min(1, p));
+  let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if ((mid - Math.sin(mid) * Math.cos(mid)) / Math.PI < gone) lo = mid; else hi = mid;
+  }
+  const h = Math.min(1, Math.cos(lo) + (rim ? .08 : 0));
+  const a = Math.acos(h), s = Math.sin(a), c = Math.cos(1.13), n = Math.sin(1.13), points = [];
+  const add = (v, w) => points.push(`${(50 + 50 * (v * c + w * n)).toFixed(2)}% ${(50 + 50 * (w * c - v * n)).toFixed(2)}%`);
+  for (let i = 0; i <= 48; i++) {
+    const f = a + (2 * Math.PI - 2 * a) * i / 48;
+    add(Math.cos(f), Math.sin(f));
+  }
+  CAKE_JAG.forEach((j, i) => add(h + j * s * (rim ? .6 : 1), (i / 7 - 1) * s));
+  return `polygon(${points.join(',')})`;
+}
+
+function cutCake(box, p) { p = 1; /* блин всегда целый */
+  box.querySelector('.disc').style.clipPath = cakeCut(p);
+  box.querySelector('.crumb').style.clipPath = cakeCut(p, true);
+}
+
+function makeCake(jar, kind, src, p) {
+  let box = jar.querySelector('.puer');
+  const fresh = !box;
+  if (fresh) {
+    jar.classList.add('cake');
+    jar.querySelector('.glass').insertAdjacentHTML('afterend', `<div class="puer ${CAKES[kind]}"><i class="stand"></i>
+      ${p ? '<i class="crumb"></i><i class="disc"></i>' : ''}<i class="stand hooks"></i></div>`);
+    box = jar.querySelector('.puer');
+    if (p) cutCake(box, p);
+  }
+  const disc = box.querySelector('.disc');
+  if (disc && src) disc.style.backgroundImage = `url("${src}")`;
+  return fresh ? box : null;
+}
+
+const paintLeavesBase = paintLeaves;
+paintLeaves = () => {
+  paintLeavesBase();
+  document.querySelectorAll('#app .jar').forEach(jar => {
+    const id = jar.querySelector('[data-leaf]')?.dataset.leaf || jar.closest('.museum')?.dataset.id;
+    const t = teaOf(id);
+    if (!t || !CAKES[t.kind]) return;
+    if (jar.closest('.museum')) { if (!leaves[t.kind]) loadKind(t.kind).then(paintLeaves); return makeCake(jar, t.kind, leafSrc(t), 1); }
+    if (!jar.closest('.shelf')) return makeCake(jar, t.kind, leafSrc(t), 1);
+    const box = makeCake(jar, t.kind, leafSrc(t), cakeShown[id] ?? 1);
+    if (box) setTimeout(() => {
+      cakeShown[id] = left(t) / CAKE;
+      cutCake(box, cakeShown[id]);
+    }, 60);
+  });
+};
+
+const showGiftBase = showGift;
+showGift = () => {
+  showGiftBase();
+  const g = gift, jar = $('#gift .jar');
+  if (!g || !jar || !CAKES[g.kind]) return;
+  makeCake(jar, g.kind, '', 1);
+  loadKind(g.kind).then(() => makeCake(jar, g.kind, leafSrc(g), 1));
 };
 
 // ---------- Запуск ----------
