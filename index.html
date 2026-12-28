@@ -325,7 +325,14 @@ nav>div{max-width:448px;margin:auto}
 const tg = window.Telegram?.WebApp;
 const inTg = !!tg?.initData;
 const cloud = inTg && tg.isVersionAtLeast('6.9');
-const KINDS = ['Габа', 'Да Хун Пао', 'Другой улун', 'Шу пуэр', 'Шен пуэр', 'Красный', 'Зелёный', 'Другой'];
+const KINDS = ['Габа', 'Да Хун Пао', 'Шу Пуэр', 'Шэн Пуэр', 'Красный чай', 'Зеленый чай', 'Белый чай', 'Уишаньский улун', 'Гуандунский улун'];
+// Номера видов в ссылках-угощениях. Порядок не менять, новые добавлять в конец
+const KIND_CODES = ['Габа', 'Да Хун Пао', '', 'Шу Пуэр', 'Шэн Пуэр', 'Красный чай', 'Зеленый чай', '', 'Белый чай', 'Уишаньский улун', 'Гуандунский улун'];
+// Начало имени файлов с картинками: shu1.jpg, shu2.jpg ... shu10.jpg
+const KIND_FILES = { 'Габа': 'gaba', 'Да Хун Пао': 'dahongpao', 'Шу Пуэр': 'shu', 'Шэн Пуэр': 'shen', 'Красный чай': 'red',
+  'Зеленый чай': 'green', 'Белый чай': 'white', 'Уишаньский улун': 'wuyi', 'Гуандунский улун': 'guangdong' };
+const KIND_OLD = { 'Шу пуэр': 'Шу Пуэр', 'Шен пуэр': 'Шэн Пуэр', 'Красный': 'Красный чай', 'Зелёный': 'Зеленый чай', 'Другой улун': '', 'Другой': '' };
+const fixKind = x => ({ ...x, kind: KIND_OLD[x.kind] ?? x.kind });
 const FLAVORS = ['Мёд', 'Ягоды', 'Обжарка', 'Сухофрукты', 'Хлебные корки', 'Цветы', 'Карамель', 'Орехи', 'Древесина', 'Минеральность', 'Сдоба', 'Выпечка', 'Ягодно-фруктовая кислинка', 'Пряность', 'Цветочный мёд', 'Кофе'];
 const COLORS = ['#f6b04c', '#d9574a', '#8a4b2a', '#c98a5e', '#e0c08a', '#d98fb0', '#e67e32', '#a77b52', '#6f5a48', '#8fa3a8', '#ffe6b8', '#c9822f', '#c2185b', '#b8402a', '#ffd23f', '#704832'];
 const LOW = 20;
@@ -356,8 +363,8 @@ const db = {
     }
     for (const [k, v] of Object.entries(out)) {
       if (!v) continue;
-      if (k.startsWith('tea_')) teas.push(JSON.parse(v));
-      if (k.startsWith('log_')) logs.push(JSON.parse(v)); if (k.startsWith('wish_')) wishes.push(JSON.parse(v)); if (k.startsWith('mind_')) Object.assign(minds, JSON.parse(v)); if (k === 'my_settings') { const s = JSON.parse(v); if (s.v !== 2) { s.gifts = []; s.v = 2; } Object.assign(me, s); }
+      if (k.startsWith('tea_')) teas.push(fixKind(JSON.parse(v)));
+      if (k.startsWith('log_')) logs.push(JSON.parse(v)); if (k.startsWith('wish_')) wishes.push(fixKind(JSON.parse(v))); if (k.startsWith('mind_')) Object.assign(minds, JSON.parse(v)); if (k === 'my_settings') { const s = JSON.parse(v); if (s.v !== 2) { s.gifts = []; s.v = 2; } Object.assign(me, s); }
     }
     sortLogs();
   },
@@ -496,7 +503,7 @@ const ask = text => inTg ? new Promise(ok => tg.showConfirm(text, ok)) : Promise
 
 function addSheet() {
   openSheet(`<h2>Новый чай</h2><input id="fName" maxlength="60" placeholder="Название, например Габа Алишань">
-    <select id="fKind">${KINDS.map(k => `<option>${k}</option>`).join('')}</select>
+    <select id="fKind"><option value="" disabled hidden>Выберите вид чая</option>${KINDS.map(k => `<option>${k}</option>`).join('')}</select>
     <input id="fSeller" maxlength="60" placeholder="Где купили (необязательно)">
     <input id="fGrams" inputmode="decimal" placeholder="Сколько граммов есть">
     <button class="main" data-act="create">Поставить на полку</button>`);
@@ -504,7 +511,7 @@ function addSheet() {
 
 function teaSheet(t) {
   const list = logsOf(t.id);
-  openSheet(`<div class="row teahead"><h2>${esc(t.name)}</h2>${left(t) ? `<button class="giftbtn" data-act="gift" data-id="${t.id}" aria-label="Угостить друга"><svg viewBox="0 0 24 24"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></button>` : ''}</div><p class="muted">${esc(t.kind)}${t.seller ? ' · ' + esc(t.seller) : ''}</p>
+  openSheet(`<div class="row teahead"><h2>${esc(t.name)}</h2>${left(t) ? `<button class="giftbtn" data-act="gift" data-id="${t.id}" aria-label="Угостить друга"><svg viewBox="0 0 24 24"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></button>` : ''}</div><p class="muted">${esc(t.kind || 'Вид не выбран')}${t.seller ? ' · ' + esc(t.seller) : ''}</p>
     <p>Осталось <b class="grams">${fmt(left(t))} г</b> из ${fmt(t.cap)} г</p><p>${forecast(t)}</p>
     ${list.length ? `<p>Проливов: в среднем ${fmt(avg(list.map(l => l.pours)))}, максимум ${Math.max(...list.map(l => l.pours))}</p>
     <p>Оценки: ${list.slice(0, 10).reverse().map(l => l.rating).join(' → ')}</p>` : ''}
@@ -546,7 +553,7 @@ const actions = {
   },
   async create() {
     const name = $('#fName').value.trim(), grams = num($('#fGrams').value);
-    if (!name) return toast('Напишите название чая');
+    if (!name) return toast('Напишите название чая'); if (!$('#fKind').value) return toast('Выберите вид чая');
     if (!(grams > 0)) return toast('Укажите граммы числом, например 150');
     const t = { id: newId(), name, kind: $('#fKind').value, seller: $('#fSeller').value.trim(), stock: grams, cap: grams };
     await db.set('tea_' + t.id, t);
@@ -653,11 +660,31 @@ async function loadPictures() {
 }
 
 // ---------- Вид чая в банке ----------
-const leaves = {};
+const leaves = {}, leafLoads = {};
+
+// Картинки загружаются только для тех видов чая, которые есть у пользователя
+function loadKind(kind) {
+  const file = KIND_FILES[kind];
+  if (!file) return Promise.resolve();
+  if (!leafLoads[kind]) leafLoads[kind] = (async () => {
+    const pics = {};
+    const get = async n => { try { pics[n] = (await loadImage(`${file}${n}.jpg`)).src; } catch {} };
+    await get(1);
+    if (pics[1] || kind === 'Габа') await Promise.all([2, 3, 4, 5, 6, 7, 8, 9, 10].map(get));
+    leaves[kind] = pics;
+  })();
+  return leafLoads[kind];
+}
+
+function leafSrc(x) {
+  const pics = leaves[x.kind] || {}, all = Object.keys(pics);
+  return pics[x.leaf] || pics[all[((x.leaf || 1) - 1) % all.length]];
+}
 
 function pickLeaf(t) {
-  const all = Object.keys(leaves).map(Number);
-  const used = n => teas.filter(x => !x.hidden && x.leaf === n).length;
+  const all = Object.keys(leaves[t.kind]).map(Number);
+  if (!all.length) return;
+  const used = n => teas.filter(x => !x.hidden && x.kind === t.kind && x.leaf === n).length;
   const min = Math.min(...all.map(used));
   const free = all.filter(n => used(n) === min);
   t.leaf = free[Math.floor(Math.random() * free.length)];
@@ -665,11 +692,14 @@ function pickLeaf(t) {
 }
 
 function paintLeaves() {
-  if (!Object.keys(leaves).length) return;
   document.querySelectorAll('[data-leaf]').forEach(el => {
     const t = teaOf(el.dataset.leaf);
-    if (t.kind === 'Габа' && !t.leaf) pickLeaf(t);
-    if (leaves[t.leaf]) el.style.setProperty('--tea', `url("${leaves[t.leaf]}")`);
+    if (!t) return;
+    if (leaves[t.kind]) { if (!t.leaf) pickLeaf(t); }
+    else if (KIND_FILES[t.kind]) loadKind(t.kind).then(paintLeaves);
+    const src = leafSrc(t);
+    if (src) el.style.setProperty('--tea', `url("${src}")`);
+    else el.style.removeProperty('--tea');
   });
 }
 
@@ -679,12 +709,18 @@ render = () => { renderBase(); paintLeaves(); };
 const teaSheetBase = teaSheet;
 teaSheet = t => {
   teaSheetBase(t);
-  const list = Object.entries(leaves);
-  if (!list.length) return;
-  $('#sheetBody .main, #sheetBody .grid2').insertAdjacentHTML('beforebegin',
-    `<p class="muted">Вид чая в банке</p><div class="leaves">${list.map(([n, src]) =>
-      `<button class="${+n === t.leaf ? 'sel' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
-        style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`);
+  const box = document.createElement('div');
+  $('#sheetBody .main, #sheetBody .grid2').before(box);
+  const change = `<button style="width:100%;margin:0 0 10px" data-act="teakind" data-id="${t.id}">${t.kind ? 'Изменить вид чая' : 'Выбрать вид чая'}</button>`;
+  if (t.kind) $('#sheetBody [data-act="hide"]').insertAdjacentHTML('beforebegin', change);
+  else box.insertAdjacentHTML('beforebegin', change);
+  loadKind(t.kind).then(() => {
+    const list = Object.entries(leaves[t.kind] || {}), now = leafSrc(t);
+    if (list.length < 2) return;
+    box.innerHTML = `<p class="muted">Вид чая в банке</p><div class="leaves">${list.map(([n, src]) =>
+      `<button class="${src === now ? 'sel' : ''}" data-act="leaf" data-id="${t.id}" data-n="${n}"
+        style="background-image:url('${src}')" aria-label="Вид ${n}"></button>`).join('')}</div>`;
+  });
 };
 
 actions.leaf = async d => {
@@ -693,9 +729,19 @@ actions.leaf = async d => {
   render(); teaSheet(t);
 };
 
-Promise.all(Array.from({ length: 10 }, async (_, i) => {
-  try { leaves[i + 1] = (await loadImage(`gaba${i + 1}.jpg`)).src; } catch {}
-})).then(paintLeaves);
+actions.teakind = d => {
+  const t = teaOf(d.id);
+  openSheet(`<h2>${esc(t.name)}: вид чая</h2>${KINDS.map((k, i) =>
+    `<button class="${k === t.kind ? 'on-chip' : ''}" style="display:block;width:100%;margin-bottom:8px;text-align:left"
+      data-act="setteakind" data-id="${t.id}" data-n="${i}">${k}</button>`).join('')}
+    <button style="width:100%;margin-top:8px" data-act="tea" data-id="${t.id}">Назад к чаю</button>`);
+  $('#sheetBody').scrollTop = 0;
+};
+actions.setteakind = async d => {
+  const t = teaOf(d.id), kind = KINDS[+d.n];
+  if (kind !== t.kind) await saveTea(t, { kind, leaf: 0 });
+  render(); teaSheet(t);
+};
 
 // ---------- Вкусовой профиль чая ----------
 actions.profile = d => {
@@ -1027,7 +1073,7 @@ function giftInfo(t) {
 async function sendGift(t) {
   const g = giftInfo(t);
   const link = `https://t.me/${BOT}?startapp=g_` +
-    packGift([t.name, KINDS.indexOf(t.kind), t.leaf || 0, g.rating, g.pours, g.flavors, me.name]);
+    packGift([t.name, KIND_CODES.indexOf(t.kind), t.leaf || 0, g.rating, g.pours, g.flavors, me.name]);
   const tastes = g.flavors.slice(0, 3).map(i => FLAVORS[i]).join(', ').toLowerCase();
   const text = [
     `Угощаю тебя чаем: ${t.name}.`,
@@ -1068,7 +1114,7 @@ function readGift() {
     const [name, kind, leaf, rating, pours, flavors, from] = p.startsWith('g_') ? unpackGift(p.slice(2)) : unpack(p.slice(5));
     return {
       name: String(name).slice(0, 60),
-      kind: KINDS[kind] || 'Другой',
+      kind: KIND_CODES[kind] || '',
       leaf: Number.isInteger(leaf) && leaf > 0 && leaf < 11 ? leaf : 0,
       rating: Math.max(0, Math.min(5, +rating || 0)),
       pours: Math.max(0, Math.min(30, Math.round(+pours || 0))),
@@ -1097,7 +1143,7 @@ function showGift() {
     <button data-act="closegift">${teas.length ? 'Открыть мою полку' : 'Завести свою полку'}</button></div></div>`;
   document.body.append(box);
   const leaf = box.querySelector('.leaf');
-  if (gift.leaf) leaf.style.setProperty('--tea', `url("${new URL(`gaba${gift.leaf}.jpg`, location.href).href}")`);
+  const given = gift; loadKind(given.kind).then(() => { const src = leafSrc(given); if (src) leaf.style.setProperty('--tea', `url("${src}")`); });
   setTimeout(() => { leaf.style.height = '70%'; }, 400);
   buzz('medium');
 }
@@ -1144,7 +1190,7 @@ actions.create = async (d, el) => {
   await createBase(d, el);
   if (!w || teas.length === count) return;
   pendingWish = null;
-  if (leaves[w.leaf]) await saveTea(teas[teas.length - 1], { leaf: w.leaf });
+  if (w.leaf && teas[teas.length - 1].kind === w.kind) await saveTea(teas[teas.length - 1], { leaf: w.leaf });
   await db.del('wish_' + w.id);
   wishes = wishes.filter(x => x.id !== w.id);
   render();
