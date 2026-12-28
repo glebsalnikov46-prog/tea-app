@@ -134,6 +134,16 @@ nav>div{max-width:448px;margin:auto}
 .giftbtn{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;
  color:var(--amber);border-color:var(--amber);background:rgba(240,150,60,.14);box-shadow:0 0 14px rgba(240,140,50,.25)}
 .giftbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#zoom{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:16px;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;
+ background:rgba(10,5,3,.93);animation:dim .35s;transition:background .25s}
+#zoom .jar{flex:none;width:min(82vw,53vh,440px);margin:0 0 18px;transform-origin:0 0;
+ filter:drop-shadow(0 0 36px rgba(255,150,60,.5))}
+#zoom .leaf{border-radius:0 0 46px 46px}
+#zoom .info{font-size:20px;overflow-wrap:anywhere;animation:appear .4s .2s backwards;transition:opacity .2s}
+#zoom.closing{background:rgba(10,5,3,0)}
+#zoom.closing .info{opacity:0}
 </style>
 </head>
 <body>
@@ -451,7 +461,7 @@ function cutJar(img) {
   // Чёрный фон становится прозрачным, блики на стекле ослабляются
   const W = img.naturalWidth / 1072, H = img.naturalHeight / 1072;
   const c = document.createElement('canvas');
-  c.width = 399; c.height = 563;
+  c.width = 600; c.height = 846;
   const x = c.getContext('2d');
   x.drawImage(img, 270 * W, 175 * H, 532 * W, 750 * H, 0, 0, c.width, c.height);
   const data = x.getImageData(0, 0, c.width, c.height), p = data.data;
@@ -971,6 +981,73 @@ actions.create = async (d, el) => {
   wishes = wishes.filter(x => x.id !== w.id);
   render();
 };
+
+// ---------- Рассмотреть банку: долгое нажатие ----------
+let holdTimer, holdX = 0, holdY = 0, zoomBox = null, zoomSource = null, zoomReady = false;
+
+const zoomFrom = jar => {
+  const a = zoomSource.getBoundingClientRect(), b = jar.getBoundingClientRect();
+  return `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`;
+};
+
+function openZoom(source) {
+  if (!source.isConnected || zoomBox) return;
+  const t = teaOf(source.closest('.item').dataset.id);
+  zoomSource = source;
+  zoomReady = false;
+  zoomBox = document.createElement('div');
+  zoomBox.id = 'zoom';
+  const jar = source.cloneNode(true);
+  jar.querySelector('.tag')?.remove();
+  zoomBox.append(jar);
+  zoomBox.insertAdjacentHTML('beforeend',
+    `<div class="info"><b>${esc(t.name)}</b><div class="grams">${fmt(left(t))} г</div></div>`);
+  document.body.append(zoomBox);
+  jar.animate([{ transform: zoomFrom(jar) }, { transform: 'none' }],
+    { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+  source.style.visibility = 'hidden';
+  buzz('medium');
+}
+
+async function closeZoom() {
+  zoomReady = false;
+  const jar = zoomBox.querySelector('.jar');
+  zoomBox.classList.add('closing');
+  jar.animate([{ transform: 'none' }, { transform: zoomFrom(jar) }],
+    { duration: 260, easing: 'ease-in-out', fill: 'forwards' });
+  await wait(260);
+  zoomSource.style.visibility = '';
+  zoomBox.remove();
+  zoomBox = null;
+}
+
+document.addEventListener('pointerdown', e => {
+  clearTimeout(holdTimer);
+  if (zoomBox || !e.isPrimary || e.button) return;
+  const jar = e.target.closest('.shelf:not(.mixing) .item')?.querySelector('.jar');
+  if (!jar) return;
+  holdX = e.clientX; holdY = e.clientY;
+  holdTimer = setTimeout(() => openZoom(jar), 350);
+});
+document.addEventListener('pointermove', e => {
+  if (Math.hypot(e.clientX - holdX, e.clientY - holdY) > 10) clearTimeout(holdTimer);
+});
+for (const name of ['pointerup', 'pointercancel'])
+  document.addEventListener(name, () => {
+    clearTimeout(holdTimer);
+    if (zoomBox && !zoomReady) setTimeout(() => { zoomReady = true; }, 300);
+  });
+
+// Пока банка увеличена, нажатие только возвращает её на полку
+document.addEventListener('click', e => {
+  if (!zoomBox) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (zoomReady) closeZoom();
+}, true);
+document.addEventListener('contextmenu', e => {
+  if (zoomBox || e.target.closest('.item')) e.preventDefault();
+});
 
 // ---------- Запуск ----------
 (async () => {
