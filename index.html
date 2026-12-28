@@ -200,6 +200,32 @@ nav>div{max-width:448px;margin:auto}
 @keyframes sprout{from{transform:scale(0)}}
 @keyframes mote{0%{opacity:0;transform:none}25%{opacity:1}100%{opacity:0;transform:translate(24px,-190px)}}
 @media(prefers-reduced-motion:reduce){.art,.art .new .stem,.art .new .sprout,.mote{animation:none}}
+.picture .top b{font-size:18px}
+.picture .top button{flex:none;width:44px;height:44px;padding:0;font-size:22px;line-height:1}
+.picture .grams{white-space:nowrap}
+.stage{position:relative;flex:1;min-height:0;margin-top:8px;cursor:pointer}
+.picture .stage .art{position:absolute;inset:0;width:100%;height:100%}
+.art.still{animation:none}
+.art.locked .ghost{opacity:.15}
+.art .mist{stroke:#ffe2c4;opacity:.4}
+.art .light{stroke:#ffd9a0}
+.art .bush{fill:#e0913f;stroke:#ffc277;stroke-width:1}
+.art .wing{fill:#ffdcae;stroke:#f0a045;stroke-width:1}
+.art .sun{fill:#ffc25e}
+.art .glow{animation:pulse 4s ease-in-out infinite}
+.art .vapor{fill:none;stroke:#ffe6cc;stroke-width:5;stroke-linecap:round;animation:vapor 4s ease-in-out infinite}
+.art .vapor.two{animation-delay:2s}
+.art .swim{transform-origin:170px 180px;animation:swim 16s linear infinite}
+.art .new .fade{animation:fadein 1.4s .9s ease-out backwards}
+.art .new .sunrise{animation:sunrise 2.2s .5s ease-out backwards}
+.gallery button{padding:12px 10px;border-radius:16px;text-align:center;background:#170e09}
+.gallery button .art{width:100%;margin-bottom:8px}
+@keyframes fadein{from{opacity:0}}
+@keyframes sunrise{from{opacity:0;transform:translateY(70px)}}
+@keyframes pulse{0%,100%{opacity:.65}50%{opacity:1}}
+@keyframes vapor{0%{opacity:0;transform:translateY(12px)}50%{opacity:.75}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes swim{from{transform:rotate(0deg) translateY(-42px)}to{transform:rotate(360deg) translateY(-42px)}}
+@media(prefers-reduced-motion:reduce){.art .glow,.art .vapor,.art .swim,.art .new .fade,.art .new .sunrise{animation:none}}
 </style>
 </head>
 <body>
@@ -1187,11 +1213,21 @@ actions.dellog = async d => {
   if (dayLogs(day).length) daySheet(day); else closeSheet();
 };
 
-// ---------- Картины: чайная ветка ----------
+// ---------- Картины: пять рисунков по 14 дней ----------
 const STEPS = 14;
-const teaDays = () => [...new Set(logs.map(l => l.day))].sort();
+// Просмотр в браузере: адрес приложения + ?days=70. В Telegram не действует
+const demoDays = inTg ? 0 : Math.min(70, Math.max(0, parseInt(new URLSearchParams(location.search).get('days')) || 0));
+const teaDays = () => demoDays
+  ? Array.from({ length: demoDays }, (_, i) => iso(new Date(Date.now() - (demoDays - 1 - i) * 864e5)))
+  : [...new Set(logs.map(l => l.day))].sort();
 
-const stemPath = (d, w) => `<path class="stem" pathLength="1" d="${d}" stroke-width="${w}"/>`;
+document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="bladeFill"><stop offset="0" stop-color="#7a3f1f"/><stop offset="1" stop-color="#e0913f"/></linearGradient>
+  <radialGradient id="lightFill"><stop offset="0" stop-color="#ffd27a" stop-opacity=".85"/>
+  <stop offset=".45" stop-color="#ff9d3c" stop-opacity=".4"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient></defs></svg>`);
+
+const stemPath = (d, w, cls = '') => `<path class="stem ${cls}" pathLength="1" d="${d}" stroke-width="${w}"/>`;
+const part = (d, fill, line = d) => `<path class="fade" fill="${fill}" d="${d}"/>` + stemPath(line, 3);
 const leafAt = (x, y, turn, size) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><g class="sprout">
   <path class="blade" fill="url(#bladeFill)" d="M0 0C14 -24 44 -28 72 0C44 22 16 20 0 0Z"/>
   <path class="vein" d="M4 0C25 -4 48 -3 66 0M22 -2L34 -13M22 -2L33 9M40 -3L51 -11M40 -3L50 7"/></g></g>`;
@@ -1199,6 +1235,12 @@ const budAt = (x, y) => `<g transform="translate(${x} ${y})"><g class="sprout la
 const flowerAt = (x, y, size) => `<g transform="translate(${x} ${y}) scale(${size})"><g class="sprout">
   ${[0, 60, 120, 180, 240, 300].map(a => `<ellipse class="petal" cy="-14" rx="10" ry="14" transform="rotate(${a})"/>`).join('')}
   <circle class="heart" r="7"/></g></g>`;
+const bushes = list => list.map(([x, y]) =>
+  `<g transform="translate(${x} ${y})"><g class="sprout"><ellipse class="bush" rx="10" ry="7"/></g></g>`).join('');
+const mothAt = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})"><g class="sprout">
+  <path class="wing" d="M0 0C-6 -16 -24 -16 -20 -3C-18 5 -6 5 0 0C6 5 18 5 20 -3C24 -16 6 -16 0 0Z"/></g></g>`;
+const padAt = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})"><g class="sprout">
+  <path class="blade" fill="#7d4524" d="M0 0L26 -10A28 22 0 1 0 26 8Z"/></g></g>`;
 
 const BRANCH = [
   ['Проклюнулся побег', stemPath('M70 330C90 270 120 240 150 205', 6)],
@@ -1217,12 +1259,103 @@ const BRANCH = [
   ['Чайная ветка расцвела!', budAt(237, 42) + flowerAt(128, 118, 1.05) + flowerAt(268, 168, 1.1) + flowerAt(237, 42, 1.2)]
 ];
 
-function branchArt(count, fresh) {
-  const ghost = BRANCH.slice(count, STEPS - 1).map(s => s[1]).join('');
-  return `<svg class="art" viewBox="0 0 340 340" aria-hidden="true">
-    <defs><linearGradient id="bladeFill"><stop offset="0" stop-color="#7a3f1f"/><stop offset="1" stop-color="#e0913f"/></linearGradient></defs>
-    <g class="ghost">${ghost}</g>
-    ${BRANCH.slice(0, count).map((s, i) => `<g class="${fresh && i === count - 1 ? 'new' : ''}">${s[1]}</g>`).join('')}</svg>`;
+const TEAPOT = [
+  ['Готово донышко', part('M122 262L128 276H202L208 262Z', '#4a2817')],
+  ['Лёг первый слой глины', part('M130 262A85 68 0 0 1 96 240H234A85 68 0 0 1 200 262Z', '#5a301b')],
+  ['Стенки поднимаются', part('M96 240A85 68 0 0 1 80 200H250A85 68 0 0 1 234 240Z', '#67371f')],
+  ['Чайник округлился', part('M80 200A85 68 0 0 1 92 165H238A85 68 0 0 1 250 200Z', '#743f23')],
+  ['Стенки сошлись кверху', part('M92 165A85 68 0 0 1 121 142H209A85 68 0 0 1 238 165Z', '#824727')],
+  ['Появился носик', part('M86 222C60 214 58 180 36 158L52 150C70 162 74 184 84 186Z', '#743f23')],
+  ['Появилась ручка', stemPath('M240 168C300 140 310 236 238 232', 11)],
+  ['Готово горлышко', part('M121 142Q165 132 209 142L205 134Q165 124 125 134Z', '#8f502d')],
+  ['Чайник накрыла крышка', part('M124 134C130 108 200 108 206 134Q165 125 124 134Z', '#824727')],
+  ['На крышке появилась пуговка', part('M156 106A9 9 0 1 1 174 106A9 9 0 1 1 156 106Z', '#b5613c')],
+  ['По глине пошёл узор', stemPath('M90 188Q103 178 115 188T140 188T165 188T190 188T215 188T240 188', 2.5, 'light')],
+  ['На боку проявился чайный лист', leafAt(138, 240, -28, .85)],
+  ['Глина заблестела', stemPath('M97 218C92 200 97 181 108 169', 4, 'light')],
+  ['Чайник ожил: из носика идёт пар!',
+    '<path class="vapor" d="M42 142C30 126 54 112 42 94C32 78 50 68 44 52"/><path class="vapor two" d="M54 136C46 120 66 108 56 90C48 76 64 66 60 54"/>']
+];
+
+const MOUNTAINS = [
+  ['Проступил дальний хребет', part('M20 190L70 120L98 150L140 85L185 150L215 115L320 190V215H20Z', '#38200f', 'M20 190L70 120L98 150L140 85L185 150L215 115L320 190')],
+  ['Поднялся второй хребет', part('M20 215L60 170L110 195L165 140L215 190L260 155L320 205V245H20Z', '#4a2917', 'M20 215L60 170L110 195L165 140L215 190L260 155L320 205')],
+  ['Между гор лёг туман', stemPath('M36 208H140M168 214H296', 7, 'mist')],
+  ['Вырос ближний холм', part('M20 300V235C60 210 130 215 190 255C215 272 240 290 250 300Z', '#5e331c', 'M20 235C60 210 130 215 190 255')],
+  ['Показался чайный склон', part('M120 300C170 250 240 215 320 225V300Z', '#6f3d20', 'M120 300C170 250 240 215 320 225')],
+  ['Появилась первая терраса', stemPath('M192 256C235 240 280 238 320 244', 2.5)],
+  ['Появилась вторая терраса', stemPath('M168 274C220 254 275 252 320 260', 2.5)],
+  ['Появилась третья терраса', stemPath('M146 292C205 270 270 268 320 276', 2.5)],
+  ['Поднялись чайные кусты', bushes([[214, 245], [238, 238], [262, 236], [286, 235], [308, 237]])],
+  ['Кустов стало больше', bushes([[190, 264], [216, 256], [244, 251], [272, 250], [300, 252]])],
+  ['На холме построили дом', part('M76 226V204H114V226Z', '#8f502d')],
+  ['Дом накрыла крыша', part('M66 206Q82 200 95 184Q108 200 124 206Z', '#b5613c')],
+  ['В окне зажёгся свет', '<path class="fade" fill="#ffd27a" d="M90 210h10v10h-10Z"/>'],
+  ['Над Алишанем взошло солнце!',
+    '<g class="sunrise"><circle class="glow" cx="250" cy="108" r="95" fill="url(#lightFill)"/><circle class="sun" cx="250" cy="108" r="31"/></g>', 'back']
+];
+
+const LANTERN = [
+  ['Протянулась верёвка', stemPath('M170 20V62', 4)],
+  ['Готов верхний обод', part('M138 62H202L208 78H132Z', '#824727')],
+  ['Изогнулась первая дуга', stemPath('M140 78C80 120 80 200 140 242', 4)],
+  ['Изогнулась вторая дуга', stemPath('M200 78C260 120 260 200 200 242', 4)],
+  ['Готов нижний обод', part('M132 242H208L202 258H138Z', '#824727')],
+  ['Каркас стал прочнее', stemPath('M157 78C130 125 130 195 157 242M183 78C210 125 210 195 183 242', 2.5)],
+  ['Каркас готов', stemPath('M101 128Q170 140 239 128M95 160Q170 172 245 160M101 194Q170 206 239 194', 2.5)],
+  ['Каркас обтянули бумагой', '<path class="fade" fill="#5a2f19" d="M140 78C80 120 80 200 140 242H200C260 200 260 120 200 78Z"/>', 'back'],
+  ['На бумаге проявился лист', leafAt(138, 178, -25, .95)],
+  ['Появился шнурок с бусиной', stemPath('M170 258V282', 3) + '<circle class="fade" cx="170" cy="284" r="6" fill="#f0a045"/>'],
+  ['Распустилась кисточка', stemPath('M170 290L156 324M170 290L163 328M170 290V330M170 290L177 328M170 290L184 324', 2.5)],
+  ['Прилетел мотылёк', mothAt(62, 104, -20)],
+  ['Прилетел второй мотылёк', mothAt(284, 196, 25)],
+  ['Фонарь загорелся!', '<g class="fade"><circle class="glow" cx="170" cy="160" r="150" fill="url(#lightFill)"/></g>']
+];
+
+const CARP = [
+  ['Пруд наполнился водой', part('M20 180A150 120 0 1 1 320 180A150 120 0 1 1 20 180Z', '#25160e')],
+  ['По воде пошли круги', stemPath('M60 180A110 84 0 0 1 170 96M280 180A110 84 0 0 1 170 264', 2)],
+  ['Всплыла кувшинка', padAt(70, 118, 20)],
+  ['Всплыла вторая кувшинка', padAt(272, 240, 200)],
+  ['В глубине показался карп', part('M232 180C215 150 160 150 110 178C160 212 215 210 232 180Z', '#a5562c'), 'fish'],
+  ['У карпа появился хвост', part('M114 178C96 160 84 156 72 158C84 170 84 188 72 202C86 202 98 196 114 178Z', '#c8743f'), 'fish'],
+  ['Расправился верхний плавник', part('M196 158C190 140 172 132 154 136C160 146 160 152 158 161Z', '#c8743f'), 'fish'],
+  ['Расправился нижний плавник', part('M192 203C186 220 168 228 150 224C157 214 158 206 156 200Z', '#c8743f'), 'fish'],
+  ['Карп открыл глаза', stemPath('M208 163Q198 180 208 197', 2.5, 'light') + '<circle class="fade" cx="218" cy="174" r="3.5" fill="#fff4e8"/>', 'fish'],
+  ['Заблестела чешуя', stemPath('M190 166q-8 7 0 14M190 182q-8 7 0 14M174 165q-8 7 0 14M174 182q-8 7 0 14', 2, 'light'), 'fish'],
+  ['Чешуи стало больше', stemPath('M158 167q-8 6 0 12M158 181q-8 6 0 12M142 171q-7 5 0 10M142 183q-7 4 0 8', 2, 'light'), 'fish'],
+  ['У карпа выросли усы', stemPath('M230 176Q242 172 248 164M230 184Q242 188 248 197', 2.5), 'fish'],
+  ['На кувшинке появился бутон', budAt(272, 234)],
+  ['Карп поплыл, и пруд расцвёл!', flowerAt(272, 234, 1) + flowerAt(70, 114, .8)]
+];
+
+const PICTURES = [
+  { name: 'Чайная ветка', hint: 'Каждый день с чаем ветка подрастает', steps: BRANCH },
+  { name: 'Глиняный чайник', hint: 'Каждый день с чаем чайник обретает форму', steps: TEAPOT },
+  { name: 'Горы Алишань', hint: 'Каждый день с чаем горы выходят из тумана', steps: MOUNTAINS },
+  { name: 'Ночной фонарь', hint: 'Каждый день с чаем фонарь ближе к свету', steps: LANTERN },
+  { name: 'Карп в пруду', hint: 'Каждый день с чаем пруд оживает', steps: CARP }
+];
+const LAST = PICTURES.length - 1;
+let pictureAt = null; // null – показать текущую картину
+
+const pictureSteps = k => Math.max(0, Math.min(STEPS, teaDays().length - k * STEPS));
+const pictureLocked = k => k > 0 && teaDays().length < k * STEPS;
+const pictureNow = () => Math.min(LAST, Math.floor(Math.max(0, teaDays().length - 1) / STEPS));
+
+const LOCK = `<g transform="translate(170 170)"><circle r="34" fill="#170e09" stroke="#b5613c" stroke-width="2"/>
+  <path d="M-12 -3H12V14H-12ZM-7 -3V-9A7 7 0 0 1 7 -9V-3" fill="none" stroke="#f0a045" stroke-width="3" stroke-linejoin="round"/></g>`;
+
+function pictureArt(k, n, fresh) {
+  const steps = PICTURES[k].steps, locked = pictureLocked(k);
+  const open = steps.slice(0, n).map((s, i) =>
+    ({ layer: s[2], html: `<g class="${fresh && i === n - 1 ? 'new' : ''}">${s[1]}</g>` }));
+  const layer = name => open.filter(x => x.layer === name).map(x => x.html).join('');
+  const rest = steps.slice(n, STEPS - 1);
+  const ghost = [...rest.filter(s => s[2] === 'back'), ...rest.filter(s => s[2] !== 'back')].map(s => s[1]).join('');
+  return `<svg class="art ${k ? 'still' : ''} ${locked ? 'locked' : ''}" viewBox="0 0 340 340" aria-hidden="true">
+    <g class="ghost">${ghost}</g>${layer('back')}${layer(undefined)}
+    <g class="${n === STEPS ? 'swim' : ''}">${layer('fish')}</g>${locked ? LOCK : ''}</svg>`;
 }
 
 const motes = [18, 34, 47, 61, 74, 86].map((x, i) =>
@@ -1231,26 +1364,38 @@ const stepBar = n => `<div class="steps">${Array.from({ length: STEPS }, (_, i) 
   `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
 
 function pictureCard() {
-  const n = Math.min(STEPS, teaDays().length), done = n === STEPS;
-  return `<button class="card picture" data-act="gallery">${branchArt(n)}${done ? motes : ''}
-    ${stepBar(n)}<div class="row"><b>Чайная ветка</b><span class="grams">${n} из ${STEPS}</span></div>
-    <div class="muted">${done ? 'Картина завершена' : n ? 'Каждый день с чаем ветка подрастает' : 'Запишите чаепитие, и появится побег'}</div></button>`;
+  const k = pictureAt ?? pictureNow(), p = PICTURES[k], n = pictureSteps(k), done = n === STEPS;
+  const note = pictureLocked(k) ? `Откроется после картины «${PICTURES[k - 1].name}»`
+    : done ? 'Картина завершена' : 'Пей чай – оживляй рисунок';
+  return `<div class="card picture"><div class="row top">
+    <button data-act="picture" data-n="${k - 1}" aria-label="Предыдущая картина" ${k ? '' : 'disabled'}>‹</button><b>${p.name}</b>
+    <button data-act="picture" data-n="${k + 1}" aria-label="Следующая картина" ${k < LAST ? '' : 'disabled'}>›</button></div>
+    <div class="stage" data-act="gallery">${pictureArt(k, n)}${done ? motes : ''}</div>
+    ${stepBar(n)}<div class="row"><span>${p.hint}</span><b class="grams">${n} из ${STEPS}</b></div>
+    <div class="muted">${note}</div></div>`;
 }
 
-const SOON = [
-  ['Глиняный чайник', 'M14 30c0-9 7-14 16-14s16 5 16 14-6 16-16 16-16-7-16-16zM26 15a4 4 0 0 1 8 0zM15 34L3 22l5-2 10 8zM44 24c14-4 14 16 0 15v-4c8 0 8-9 0-7z'],
-  ['Горы Алишань', 'M2 50L20 20l9 14 10-20 19 36z'],
-  ['Ночной фонарь', 'M29 5h2v8h-2zM22 12h16v5H22zM18 17h24c7 9 7 19 0 28H18c-7-9-7-19 0-28zM22 45h16v4H22zM28 49h4v9h-4z'],
-  ['Карп в пруду', 'M6 30c10-15 28-14 38-2l12-10c-3 8-3 16 0 24L44 32C34 44 16 45 6 30z']
-];
+actions.picture = d => {
+  pictureAt = Math.max(0, Math.min(LAST, +d.n));
+  closeSheet();
+  buzz('light');
+  const card = $('.picture');
+  if (card) card.outerHTML = pictureCard();
+};
+
+const pictureTabBase = actions.tab;
+actions.tab = d => { pictureAt = null; pictureTabBase(d); };
 
 actions.gallery = () => {
-  const days = teaDays(), n = Math.min(STEPS, days.length);
-  const dates = !n ? 'Ещё не началась' : n === STEPS ? `${ru(days[0])} – ${ru(days[STEPS - 1])}` : `Растёт с ${ru(days[0])}`;
-  openSheet(`<h2>Мои картины</h2><p class="muted">Один день с чаем – один шаг. Пропуски ничего не портят.</p>
-    <div class="gallery"><div class="wide">${branchArt(n)}<b>Чайная ветка</b><div class="grams">${n} из ${STEPS}</div>
-    <div class="muted">${dates}</div></div>${SOON.map(([name, d]) =>
-      `<div><svg class="shade" viewBox="0 0 60 60" aria-hidden="true"><path d="${d}"/></svg><div>${name}</div><div class="muted">Скоро</div></div>`).join('')}</div>
+  const days = teaDays();
+  openSheet(`<h2>Мои картины</h2><p class="muted">Один день с чаем – один шаг рисунка. Пропуски ничего не портят.</p>
+    <div class="gallery">${PICTURES.map((p, k) => {
+      const n = pictureSteps(k), from = k * STEPS;
+      const dates = pictureLocked(k) ? 'Пока закрыта' : !n ? 'Ждёт первого чаепития'
+        : n === STEPS ? `${ru(days[from])} – ${ru(days[from + STEPS - 1])}` : `Начата ${ru(days[from])}`;
+      return `<button class="${k ? '' : 'wide'}" data-act="picture" data-n="${k}">${pictureArt(k, n)}<b>${p.name}</b>
+        <div class="grams">${n} из ${STEPS}</div><div class="muted">${dates}</div></button>`;
+    }).join('')}</div>
     <button style="width:100%" data-act="closegallery">Закрыть</button>`);
   $('#sheetBody').scrollTop = 0;
 };
@@ -1265,16 +1410,18 @@ function closeGrow() {
 actions.closegrow = closeGrow;
 
 function showGrow() {
-  const n = growNext;
+  const total = growNext;
   growNext = 0;
-  if (!n) return;
+  if (!total) return;
   closeGrow();
-  const done = n === STEPS, box = document.createElement('div');
+  const k = Math.floor((total - 1) / STEPS), n = total - k * STEPS, p = PICTURES[k], done = n === STEPS;
+  const next = PICTURES[k + 1];
+  const box = document.createElement('div');
   box.id = 'grow';
   box.dataset.act = 'closegrow';
-  box.innerHTML = `<div>${branchArt(n, true)}${done ? motes : ''}<h2>${BRANCH[n - 1][0]}</h2>
-    <div class="grams">${n} из ${STEPS}</div>${stepBar(n)}
-    <p class="muted">${done ? 'Картина собрана. Нажмите, чтобы продолжить' : 'Нажмите, чтобы закрыть'}</p></div>`;
+  box.innerHTML = `<div>${pictureArt(k, n, true)}${done ? motes : ''}<h2>${p.steps[n - 1][0]}</h2>
+    <div class="grams">${p.name}: ${n} из ${STEPS}</div>${stepBar(n)}
+    <p class="muted">${done ? (next ? `Открыта новая картина: «${next.name}»` : 'Вся коллекция картин собрана!') : 'Нажмите, чтобы закрыть'}</p></div>`;
   document.body.append(box);
   setTimeout(() => buzz(done ? 'heavy' : 'light'), 600);
   if (!done) growTimer = setTimeout(closeGrow, 4500);
@@ -1285,7 +1432,7 @@ actions.save = async (d, el) => {
   const before = teaDays().length;
   await saveBase(d, el);
   const now = teaDays().length;
-  if (now === before || now > STEPS) return;
+  if (now === before || now > STEPS * PICTURES.length) return;
   growNext = now;
   if (!$('#award')) showGrow();
 };
