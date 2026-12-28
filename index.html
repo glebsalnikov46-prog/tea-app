@@ -1422,23 +1422,106 @@ const NEW_ART = (() => {
     <path class="stem" pathLength="1" d="${d}" stroke-width="${w - 6}" style="stroke:#743f23;stroke-linecap:butt"/>`;
   const cup = x => shape(`M${x - 20} 210H${x + 20}C${x + 19} 226 ${x + 10} 236 ${x} 236C${x - 10} 236 ${x - 19} 226 ${x - 20} 210Z`, '#8f502d');
 
-  const pack = [
-    ['Готово дно пакета', shape('M108 290L112 312H228L232 290Z', '#16301f')],
-    ['Поднялись стенки', shape('M106 230L108 290H232L234 230Z', '#1b3a26')],
-    ['Пакет наполнился чаем', shape('M112 172L106 230H234L228 172Q170 162 112 172Z', '#1f452c')],
-    ['Вырос верх пакета', shape('M118 168L120 100H220L222 168Q170 160 118 168Z', '#1b3a26')],
-    ['Пакет запаяли', shape('M120 100V34H220V100Z', '#1f452c') + stemPath('M120 43H220M120 49H220', 1.5, 'light')],
-    ['Вакуум стянул складки', stemPath('M112 190L128 204L118 222L132 240L116 262L130 282M228 188L212 206L224 226L210 246L226 268L212 290M140 172L150 184L166 176L182 186L200 174', 2)],
-    ['Распустилась хризантема', bloom(196, 68, .85, '#b8402a', 12)],
-    ['Распустилась вторая хризантема', bloom(143, 70, .7, '#e0913f', 12)],
-    ['Проявилась надпись «габа»', hanzi(170, 104, 18, '\u4f73\u8449\u9f8d\u8336')],
-    ['Расцвёл красный пион', peony(196, 222, 1.2, '#b8402a')],
-    ['Расцвёл золотой пион', peony(146, 262, 1.05, '#c9822f')],
-    ['Вокруг пионов выросли листья', leafAt(170, 272, 12, .62) + leafAt(146, 236, -115, .5)],
-    ['Мастер поставил печать', shape('M118 180H136V200H118Z', '#b8402a') + stemPath('M123 186H131M127 186V195M123 195H131', 1.5, 'light')],
-    ['Пакет открылся, и рассыпалась габа!', '<path class="fade" d="M120 34Q170 12 220 34Q170 52 120 34Z" fill="#140b06" stroke="#ffc277" stroke-width="2"/>' + glow(170, 32, 62) +
-      pellets([[58, 314, 10], [80, 322, 60], [92, 306, 120], [250, 320, 30], [268, 308, 80], [286, 322, 150], [246, 304, 100], [120, 326, 20], [214, 326, 70], [166, 325, 130]])]
-  ];
+  const pack = (() => {
+    // packSpin: пакет собран из граней, которые поворачиваются вокруг вертикальной оси
+    const TURN = 14;
+    const frames = Array.from({ length: 25 }, (_, i) => {
+      const a = i * 15 * Math.PI / 180;
+      return `${(i / 24 * 100).toFixed(3)}%{transform:translateX(calc(var(--d) * ${Math.sin(a).toFixed(4)}px)) scaleX(${Math.max(0, Math.cos(a)).toFixed(4)})}`;
+    }).join('');
+    document.head.insertAdjacentHTML('beforeend', `<style>
+      .art .face{transform:scaleX(0)}
+      .art .face.s0{transform:none}
+      .art .shade{fill:#1a0204;opacity:0}
+      .art.done .face{animation:packspin ${TURN}s linear infinite;animation-delay:var(--t)}
+      .art.done .shade{animation:packshade ${TURN}s linear infinite;animation-delay:var(--t)}
+      @keyframes packspin{${frames}}
+      @keyframes packshade{0%,100%{opacity:0}25%,75%{opacity:.55}}
+    </style>`);
+
+    const TOP = 'M-58 20H58V176H-58Z', TOPSIDE = 'M-6 20H6V176H-6Z';
+    const BRICK = 'M-66 166L-52 161L-38 165L-20 160L-4 164L14 160L30 165L46 161L66 166V300L48 305L26 301L4 306L-18 302L-40 306L-66 300Z';
+    const BRICKSIDE = 'M-37 166L-20 161L0 165L18 160L37 166V300L16 305L-6 301L-22 305L-37 300Z';
+    document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="packRed"><stop offset="0" stop-color="#8f0f16"/><stop offset=".22" stop-color="#d3222a"/>
+      <stop offset=".5" stop-color="#b5151d"/><stop offset=".74" stop-color="#e03a3a"/><stop offset="1" stop-color="#8f0f16"/></linearGradient>
+      <linearGradient id="packSide"><stop offset="0" stop-color="#7d0d13"/><stop offset=".5" stop-color="#b0161e"/><stop offset="1" stop-color="#6f0a10"/></linearGradient>
+      <clipPath id="packTop"><path d="${TOP}"/></clipPath><clipPath id="packBrick"><path d="${BRICK}"/></clipPath></defs></svg>`);
+
+    // side: 0 – лицо, 1 и 3 – бока, 2 – обратная сторона
+    const on = (dist, side, html) => `<g transform="translate(170 0)"><g class="face s${side}" style="--d:${dist};--t:${-side * TURN / 4}s">${html}</g></g>`;
+    const top = (side, html) => on(side % 2 ? 58 : 6, side, html);
+    const brick = (side, html) => on(side % 2 ? 66 : 37, side, html);
+    const topArt = html => top(0, `<g clip-path="url(#packTop)">${html}</g>`);
+    const brickArt = html => brick(0, `<g clip-path="url(#packBrick)">${html}</g>`);
+    const foil = (d, fill) => `<path class="fade" d="${d}" fill="${fill}" stroke="#ef8a4a" stroke-width="1.6" stroke-linejoin="round"/>`;
+    const shade = d => `<path class="shade" d="${d}"/>`;
+    const gloss = d => `<path class="fade" d="${d}" fill="#fff" fill-opacity=".16"/>`;
+    const words = (x, y, size, chars, color) => `<g class="fade">${[...chars].map((c, i) =>
+      `<text class="hanzi" x="${x}" y="${y + i * size * 1.05}" font-size="${size}" style="fill:${color}">${c}</text>`).join('')}</g>`;
+    const green = (x, y, turn, size) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"><g class="sprout">
+      <path class="blade" fill="#2c7a3d" d="M0 0C14 -24 44 -28 72 0C44 22 16 20 0 0Z"/><path class="vein" d="M4 0C25 -4 48 -3 66 0"/></g></g>`;
+    const rose = (x, y, size, [a, b, c]) => bloom(x, y, size, a, 9) + bloom(x, y, size * .72, b, 7) + bloom(x, y, size * .44, c, 5);
+
+    // Мятая фольга: светлые и тёмные грани
+    const crumple = (w, seed, power) => {
+      const cols = Math.round(w / 6), rows = 12;
+      const rnd = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7 + seed) * 43758.5; return v - Math.floor(v); };
+      const pt = (i, j) => {
+        const x = -w + 2 * w * i / cols + (i === 0 || i === cols ? 0 : (rnd(i, j, 1) - .5) * 9);
+        const y = 167 + 132 * j / rows + (j === 0 || j === rows ? 0 : (rnd(i, j, 2) - .5) * 8);
+        return `${x.toFixed(1)} ${y.toFixed(1)}`;
+      };
+      const tones = ['', '', ''];
+      const add = (r, d) => { const n = r < .14 ? 0 : r < .4 ? 1 : r > .7 ? 2 : -1; if (n >= 0) tones[n] += d; };
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        add(rnd(i, j, 3), `M${pt(i, j)}L${pt(i + 1, j)}L${pt(i, j + 1)}Z`);
+        add(rnd(i, j, 4), `M${pt(i + 1, j)}L${pt(i + 1, j + 1)}L${pt(i, j + 1)}Z`);
+      }
+      return [['#ffe3dc', .36], ['#ffb9ae', .15], ['#2a0306', .27]].map(([fill, o], n) =>
+        `<path class="fade" d="${tones[n]}" fill="${fill}" fill-opacity="${(o * power).toFixed(2)}"/>`).join('');
+    };
+
+    const brickEdge = side => brick(side, foil(BRICKSIDE, 'url(#packSide)') + crumple(37, side * 9, 1) + shade(BRICKSIDE));
+    const topEdge = side => top(side, foil(TOPSIDE, 'url(#packSide)') + shade(TOPSIDE));
+    const brickBack = brick(2, foil(BRICK, 'url(#packRed)') + crumple(66, 31, 1) +
+      '<rect x="-34" y="184" width="68" height="98" rx="3" fill="#f6e3c0" stroke="#c9822f" stroke-width="2"/>' +
+      words(-16, 206, 15, '\u53f0\u7063\u9ad8\u5c71\u8336', '#8f0f16') +
+      '<path d="M4 200H26M4 210H26M4 220H20M4 230H26M4 240H18" stroke="#8a5a3a" stroke-width="2"/>' +
+      '<path d="M5 254V272M9 254V272M12 254V272M17 254V272M20 254V272M25 254V272" stroke="#2b140c" stroke-width="1.8"/>' + shade(BRICK));
+    const topBack = top(2, foil(TOP, 'url(#packRed)') + gloss('M-46 34L-30 34L-38 160L-50 160Z') +
+      '<path d="M-58 31H58M-58 36H58M-5 36V176M5 36V176" fill="none" stroke="#6f0a10" stroke-width="1.6"/>' +
+      bloom(32, 66, .55, '#e88a9a', 12) + bloom(-32, 128, .5, '#c9252c', 12) + shade(TOP));
+
+    const CORD = 'M-70 288C-46 232 -16 296 4 256S42 232 70 258';
+    const pink = ['#c93a68', '#e8708f', '#f9b9c2'], cream = ['#e08a4a', '#f6c584', '#fff0cf'], gold = ['#d99a2b', '#f3cd62', '#fff3bd'];
+
+    return [
+      ['Появилась подставка', '<ellipse class="fade" cx="170" cy="317" rx="104" ry="12" fill="#3a1d10"/><ellipse class="fade" cx="170" cy="308" rx="104" ry="12" fill="#7a4325" stroke="#e0913f" stroke-width="2"/>', 'back'],
+      ['Готово дно пакета', brick(0, foil('M-66 268H66V300L48 305L26 301L4 306L-18 302L-40 306L-66 300Z', 'url(#packRed)'))],
+      ['Пакет наполнился чаем', brickEdge(1) + brickBack + brickEdge(3) + brick(0, foil(BRICK, 'url(#packRed)'))],
+      ['Вакуум стянул фольгу', brick(0, crumple(66, 5, 1))],
+      ['Вырос гладкий верх', topEdge(1) + topBack + topEdge(3) + top(0, foil(TOP, 'url(#packRed)') +
+        gloss('M-48 40L-34 40L-42 164L-52 164Z') + gloss('M40 84L50 84L46 164L34 164Z') +
+        '<path class="fade" d="M-58 31H58M-58 36H58" stroke="#ff9f86" stroke-opacity=".6" stroke-width="1.2"/>'), 'back'],
+      ['Распустились розовые хризантемы', topArt(green(-60, 34, 20, .4) + green(-30, 78, 150, .35) +
+        bloom(-44, 54, .6, '#e88a9a', 12) + bloom(-8, 42, .6, '#f0a3b0', 12) + bloom(-2, 70, .56, '#e2637c', 12)), 'back'],
+      ['Распустилась красная хризантема', topArt(green(38, 38, -25, .32) + green(34, 62, 35, .32) + bloom(27, 48, .74, '#b8202a', 12)), 'back'],
+      ['Проявилась надпись «высокогорный чай»', topArt(words(8, 107, 22, '\u9ad8\u5c71\u8336', '#fff8f0')), 'back'],
+      ['Мастер поставил золотую печать', topArt('<rect class="fade" x="-33" y="91" width="15" height="25" rx="6" fill="#b8892c" stroke="#ffe09a"/>' +
+        words(-25.5, 102, 9.5, '\u9999\u9187', '#fff3cf') + words(-14, 134, 9, '\u6975\u4e0a\u54c1', '#ffe9cf') +
+        words(30, 98, 8, '\u53f0\u7063\u9ad8\u5c71\u8336', '#ffc9a0')), 'back'],
+      ['Появилась подпись мастера', brickArt(words(-50, 188, 10, '\u53f0\u7063', '#ffe9e2') + words(-33, 197, 18, '\u6975\u54c1', '#fff8f0'))],
+      ['Лёг золотой шнур', brickArt(`<path class="fade" d="${CORD}" fill="none" stroke="#7a4a12" stroke-width="7"/>
+        <path class="fade" d="${CORD}" fill="none" stroke="#f0bd4f" stroke-width="5"/>
+        <path class="fade" d="${CORD}" fill="none" stroke="#9a6418" stroke-width="5" stroke-dasharray="1.5 4"/>`)],
+      ['Расцвёл розовый пион', brickArt(green(2, 188, 165, .42) + green(20, 218, 110, .45) + rose(24, 194, 1.05, pink))],
+      ['Расцвели золотые пионы', brickArt(green(44, 244, 100, .4) + green(-14, 284, 190, .45) + green(30, 288, -10, .45) +
+        rose(50, 220, .82, cream) + rose(8, 280, .92, gold) + bloom(-36, 252, .5, '#c93a58', 8))],
+      ['Упаковка готова и закружилась!', brick(0, crumple(66, 17, .45) + shade(BRICK)) + top(0, shade('M-58 20H58V162H-58Z')) +
+        pellets([[34, 322, 10], [52, 330, 60], [58, 314, 120], [284, 316, 30], [292, 330, 80], [310, 322, 150]])]
+    ];
+  })();
 
   const cat = [
     ['Появился стол', stemPath('M26 306H314', 6)],
