@@ -84,6 +84,22 @@ nav>div{max-width:448px;margin:auto}
 .leaves button{aspect-ratio:1;padding:0;background-size:cover}
 .leaves .sel{outline:3px solid var(--amber)}
 
+.mix{margin-bottom:16px}
+.item .jar,.museum .jar{transform-origin:50% 100%}
+.name,.grams{transition:opacity .3s}
+.mixing .name,.mixing .grams,.mixing .tag{opacity:.15}
+.museum{display:flex;align-items:center;gap:16px;width:100%;text-align:left}
+.museum .jar{width:76px;flex:none;margin:0}
+.museum .info{min-width:0;overflow-wrap:anywhere}
+.museum .info div{margin:3px 0}
+#pick{position:fixed;inset:0;z-index:8;display:flex;overflow:auto;padding:20px;text-align:center;
+ background:rgba(10,5,3,.93);animation:dim .5s}
+#pick>div{width:100%;max-width:360px;margin:auto}
+#pick .spot{position:relative;width:180px;margin:12px auto 20px}
+#pick .jar{width:100%;transform-origin:0 0}
+#pick p,#pick h2,#pick .btns{animation:appear .5s .35s backwards}
+@keyframes dim{from{background:rgba(10,5,3,0)}}
+@keyframes appear{from{opacity:0}}
 </style>
 </head>
 <body>
@@ -168,11 +184,11 @@ function forecast(t) {
 const steam = '<i class="steam" style="left:25%"></i><i class="steam" style="left:48%;animation-delay:2s"></i><i class="steam" style="left:36%;animation-delay:4s"></i>';
 
 function shelfView() {
-  const list = teas.filter(t => !t.hidden).sort((a, b) => !left(a) - !left(b) || a.name.localeCompare(b.name));
+  const list = teas.filter(t => !t.hidden && left(t) > 0).sort((a, b) => a.name.localeCompare(b.name));
   if (!list.length) return `<h1>Моя полка</h1><div class="card" style="text-align:center">
-    <h2>Полка пока пустая</h2><p class="muted">Добавьте первый чай, и здесь появится банка.</p></div>
+    <h2>Полка пока пустая</h2><p class="muted">Добавьте чай, и здесь появится банка.</p></div>
     <button class="main" data-act="add">Добавить чай</button>`;
-  return `<h1>Моя полка</h1><div class="card shelf">${list.map(t => `
+  return `<h1>Моя полка</h1>${list.length > 1 ? '<button class="main mix" data-act="shuffle">Что заварить сегодня?</button>' : ''}<div class="card shelf">${list.map(t => `
     <button class="item" data-act="tea" data-id="${t.id}">
       <div class="jar"><div class="leaf" data-leaf="${t.id}" style="height:${(shown[t.id] || 0) * 70}%"></div>
       <div class="glass"></div>${left(t) < LOW ? `<span class="tag">${left(t) ? 'Пора докупить' : 'Закончился'}</span>` : ''}</div>
@@ -241,11 +257,11 @@ function tasteView() {
 }
 
 function render() {
-  $('#app').innerHTML = { shelf: shelfView, drink: drinkView, diary: diaryView, taste: tasteView }[tab]();
+  $('#app').innerHTML = { shelf: shelfView, drink: drinkView, diary: diaryView, taste: tasteView, museum: museumView }[tab]();
   const canDrink = teas.some(t => !t.hidden && left(t) > 0);
   const top = tab === 'drink' ? '<button class="main" data-act="save">Сохранить</button>'
     : '';
-  $('#nav').innerHTML = `<div>${top}<div class="tabs">${[['shelf', 'Полка'], ['diary', 'Дневник'], ['taste', 'Вкус']]
+  $('#nav').innerHTML = `<div>${top}<div class="tabs">${[['shelf', 'Полка'], ['museum', 'Музей'], ['diary', 'Дневник'], ['taste', 'Вкус']]
     .map(([k, n]) => `<button class="${k === tab ? 'on-chip' : ''}" data-act="tab" data-id="${k}">${n}</button>`).join('')}</div></div>`;
   if (tab === 'shelf') setTimeout(() => document.querySelectorAll('[data-leaf]').forEach(el => {
     const p = part(teaOf(el.dataset.leaf));
@@ -331,7 +347,7 @@ const actions = {
     await db.set('log_' + log.id, log);
     logs.push(log); sortLogs();
     if (inTg) try { tg.HapticFeedback.notificationOccurred('success'); } catch {}
-    tab = 'shelf'; render(); scrollTo(0, 0); toast('Записал. Приятного вечера!');
+    tab = 'shelf'; render(); scrollTo(0, 0); toast(left(teaOf(log.tea)) ? 'Записал. Приятного вечера!' : 'Банка опустела и переехала в музей');
   },
   async again(d) { const t = teaOf(d.id); await saveTea(t, { again: +d.n }); teaSheet(t); },
   async buy(d) {
@@ -498,6 +514,129 @@ actions.profile = d => {
     <button style="width:100%;margin-top:10px" data-act="tea" data-id="${t.id}">Назад к чаю</button>`);
   $('#sheetBody').scrollTop = 0;
 };
+
+// ---------- Живая полка ----------
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
+const buzz = kind => {
+  try {
+    if (inTg) tg.HapticFeedback.impactOccurred(kind);
+    else navigator.vibrate?.(25);
+  } catch {}
+};
+
+actions.tea = async (d, el) => {
+  const jar = el?.querySelector('.jar');
+  if (jar) {
+    buzz('medium');
+    jar.animate([0, -7, 6, -4, 2, 0].map(a => ({ transform: `rotate(${a}deg)` })), { duration: 450 });
+    await wait(380);
+  }
+  teaSheet(teaOf(d.id));
+};
+
+// ---------- Что заварить сегодня ----------
+let lastPick = null;
+const daysAgo = day => Math.max(0, Math.round((new Date(iso()) - new Date(day)) / 864e5));
+
+function chooseTea(list) {
+  const pool = list.length > 1 ? list.filter(t => t.id !== lastPick) : list;
+  const weights = pool.map(t => {
+    const own = logsOf(t.id);
+    const rating = own.length ? avg(own.map(l => l.rating)) : 4;
+    const days = own.length ? Math.min(30, daysAgo(own[0].day)) : 30;
+    return rating * rating * (1 + days / 7);
+  });
+  let x = Math.random() * weights.reduce((a, b) => a + b, 0);
+  return pool.find((t, i) => (x -= weights[i]) < 0) || pool[pool.length - 1];
+}
+
+function mixed(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function closePick() {
+  $('#pick')?.remove();
+  document.querySelectorAll('.shelf .jar').forEach(j => { j.style.visibility = ''; });
+}
+
+function showPick(t, source) {
+  const own = logsOf(t.id), days = own.length ? daysAgo(own[0].day) : 0;
+  const when = days === 0 ? 'пили сегодня' : days === 1 ? 'пили вчера' : `пили ${days} дн. назад`;
+  const why = own.length ? `Средняя оценка ${fmt(avg(own.map(l => l.rating)))} · ${when}` : 'Ещё нет записей об этом чае';
+  const box = document.createElement('div');
+  box.id = 'pick';
+  box.innerHTML = `<div><p class="muted">Сегодня завариваем</p><div class="spot"></div>
+    <h2>${esc(t.name)}</h2><p class="muted">${why}</p>
+    <div class="btns"><button class="main" data-act="drink" data-id="${t.id}">Заварить</button>
+    <div class="grid2"><button data-act="shuffle">Перемешать ещё</button>
+    <button data-act="unpick">Закрыть</button></div></div></div>`;
+  const jar = source.cloneNode(true), spot = box.querySelector('.spot');
+  spot.append(jar);
+  spot.insertAdjacentHTML('beforeend', steam);
+  document.body.append(box);
+  const a = source.getBoundingClientRect(), b = jar.getBoundingClientRect();
+  source.style.visibility = 'hidden';
+  jar.animate([
+    { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` },
+    { transform: 'none' }
+  ], { duration: 750, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
+  buzz('heavy');
+}
+
+actions.unpick = closePick;
+actions.shuffle = async () => {
+  closePick();
+  const list = teas.filter(t => !t.hidden && left(t) > 0), shelf = $('.shelf');
+  if (!shelf || !list.length) return;
+  const t = chooseTea(list);
+  lastPick = t.id;
+  const jars = [...shelf.querySelectorAll('.jar')];
+  if (jars.length > 1 && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const at = jars.map(j => j.getBoundingClientRect());
+    const orders = Array.from({ length: 5 }, () => mixed(jars.length));
+    shelf.classList.add('mixing');
+    jars.forEach((j, i) => j.animate([
+      { transform: 'none', easing: 'ease-in-out' },
+      ...orders.map(o => ({
+        transform: `translate(${at[o[i]].left - at[i].left}px, ${at[o[i]].top - at[i].top}px)`,
+        easing: 'ease-in-out'
+      })),
+      { transform: 'none' }
+    ], { duration: 2160 }));
+    for (let i = 0; i < 6; i++) { buzz('light'); await wait(360); }
+    await wait(60);
+    shelf.classList.remove('mixing');
+  }
+  showPick(t, shelf.querySelector(`[data-id="${t.id}"] .jar`));
+};
+
+const drinkBase = actions.drink;
+actions.drink = d => { closePick(); drinkBase(d); };
+
+// ---------- Музей пустых банок ----------
+function museumView() {
+  const lastDay = t => logsOf(t.id)[0]?.day || '';
+  const list = teas.filter(t => !t.hidden && !left(t)).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+  if (!list.length) return `<h1>Музей банок</h1><div class="card" style="text-align:center">
+    <h2>Здесь пока пусто</h2><p class="muted">Когда чай закончится, его банка переедет сюда.</p></div>`;
+  return `<h1>Музей банок</h1>${list.map(t => {
+    const own = logsOf(t.id);
+    const tastes = FLAVORS.map((name, i) => ({ name, n: own.filter(l => l.flavors.includes(i)).length }))
+      .filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 5).map(x => x.name).join(', ');
+    return `<button class="card museum" data-act="tea" data-id="${t.id}">
+      <div class="jar"><div class="glass"></div></div><div class="info"><b>${esc(t.name)}</b>
+      ${own.length ? `<div class="grams">Оценка ${fmt(avg(own.map(l => l.rating)))} из 5</div>
+      ${tastes ? `<div>${tastes}</div>` : ''}
+      <div class="muted">${ru(own[own.length - 1].day)} – ${ru(own[0].day)}</div>
+      <div class="muted">Чаепитий: ${own.length} · выпито ${fmt(drunk(t.id))} г</div>`
+      : '<div class="muted">Записей о чаепитиях нет</div>'}</div></button>`;
+  }).join('')}`;
+}
 
 // ---------- Запуск ----------
 (async () => {
