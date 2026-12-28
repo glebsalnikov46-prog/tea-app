@@ -334,7 +334,8 @@ nav>div{max-width:448px;margin:auto}
  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200' viewBox='0 0 100 200'%3E%3Ccircle cx='13' cy='17' r='15'/%3E%3Ccircle cx='41' cy='15' r='15'/%3E%3Ccircle cx='69' cy='18' r='15'/%3E%3Ccircle cx='96' cy='15' r='15'/%3E%3Crect y='17' width='100' height='183'/%3E%3C/svg%3E") 0 0/100% auto no-repeat;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='200' viewBox='0 0 100 200'%3E%3Ccircle cx='13' cy='17' r='15'/%3E%3Ccircle cx='41' cy='15' r='15'/%3E%3Ccircle cx='69' cy='18' r='15'/%3E%3Ccircle cx='96' cy='15' r='15'/%3E%3Crect y='17' width='100' height='183'/%3E%3C/svg%3E") 0 0/100% auto no-repeat}
 .puer.white .disc{background-color:#d8cbb2}
-.puer.white .crumb{display:none}
+.puer.white .crumb,.puer.red .crumb{display:none}
+.puer.red .disc{background-color:#3a2018}
 </style>
 </head>
 <body>
@@ -405,7 +406,7 @@ const logsOf = id => logs.filter(l => l.tea === id);
 const drunk = id => logsOf(id).reduce((s, l) => s + l.grams, 0);
 const left = t => Math.max(0, Math.round((t.stock - drunk(t.id)) * 100) / 100);
 const JAR = 200; // граммов в полной банке
-const JARS = { 'Да Хун Пао': 100, 'Белый чай': 100 }; // виды с другим объёмом банки
+const JARS = { 'Да Хун Пао': 100, 'Белый чай': 100, 'Красный чай': 100 }; // виды с другим объёмом банки
 const part = t => Math.min(1, left(t) / (JARS[t.kind] || JAR));
 const teaOf = id => teas.find(t => t.id === id);
 
@@ -2299,7 +2300,8 @@ showGift = () => {
 };
 
 // ---------- Белый чай: россыпь или блин ----------
-const LOOSE_CAKES = { 'Белый чай': 'white-cake.jpg' };
+const LOOSE_CAKES = { 'Белый чай': 'white-cake.jpg', 'Красный чай': 'red-cake.jpg' };
+const RED_GOLD = [6, 7, 8, 9]; // красные чаи с золотыми почками
 const CAKE_LEAF = 11; // номер вида «блин»
 const BALL_LEAF = 2; // white2.jpg – чай шариками
 const isLooseCake = x => !!LOOSE_CAKES[x.kind] && x.leaf === CAKE_LEAF;
@@ -2310,14 +2312,14 @@ leafSrc = x => isLooseCake(x) ? LOOSE_CAKES[x.kind] : looseSrcBase(x);
 function paintWhite(jar, x) {
   const leaf = jar.querySelector('.leaf'), white = x.kind === 'Белый чай';
   if (leaf) {
-    leaf.classList.toggle('pale', white);
+    leaf.classList.toggle('pale', white || (x.kind === 'Красный чай' && RED_GOLD.includes(x.leaf)));
     leaf.classList.toggle('balls', white && x.leaf === BALL_LEAF);
   }
   if (!isLooseCake(x)) return;
   makeCake(jar, x.kind, LOOSE_CAKES[x.kind], 1);
   const cake = jar.querySelector('.puer');
   cake.classList.remove('undefined');
-  cake.classList.add('white');
+  cake.classList.add(white ? 'white' : 'red');
 }
 
 const whitePaintBase = paintLeaves;
